@@ -68,7 +68,7 @@ export async function adminRequest<T>(
 export async function verifyAdmin(): Promise<AdminUser> {
   const data = await adminRequest<{
     user: { id: number; role: string };
-  }>("/api/test/admin-only");
+  }>("/api/test/admin");
 
   if (data.user?.role !== "ADMIN") {
     throw new Error("This account does not have administrator access.");
@@ -80,7 +80,7 @@ export async function verifyAdmin(): Promise<AdminUser> {
   };
 }
 export async function logoutAdmin(): Promise<void> {
-  await adminRequest<{ message: string }>("/api/auth/logout", {
+  await adminRequest<{ message: string }>("/api/auth/admin/logout", {
     method: "POST",
   });
 }
