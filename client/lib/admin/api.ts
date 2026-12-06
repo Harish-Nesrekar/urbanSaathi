@@ -1,3 +1,4 @@
+
 import type {
   AdminUser,
   AdminDepartment,
@@ -10,39 +11,15 @@ import type {
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001";
 
-export function getAdminToken(): string | null {
-  if (typeof window === "undefined") return null;
-
-  return (
-    localStorage.getItem("adminToken") ||
-    sessionStorage.getItem("adminToken")
-  );
-}
-
-export function clearAdminToken(): void {
-  if (typeof window === "undefined") return;
-
-  localStorage.removeItem("adminToken");
-  sessionStorage.removeItem("adminToken");
-}
+// Authentication is managed by the backend through an HttpOnly cookie.
+// JavaScript must not read or store the authentication token.
 
 export async function adminRequest<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const token = getAdminToken();
-
-  if (!token) {
-    const error = new Error("Your session has expired.") as Error & {
-      status?: number;
-    };
-    error.status = 401;
-    throw error;
-  }
-
   const headers = new Headers(options.headers);
 
-  headers.set("Authorization", `Bearer ${token}`);
   headers.set("Accept", "application/json");
 
   if (options.body && !headers.has("Content-Type")) {
@@ -52,14 +29,13 @@ export async function adminRequest<T>(
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
+    credentials: "include",
     cache: "no-store",
   });
 
   const data = await response.json().catch(() => ({}));
 
   if (response.status === 401) {
-    clearAdminToken();
-
     const error = new Error(
       data?.message || "Your session has expired. Please sign in again.",
     ) as Error & { status?: number };
@@ -103,7 +79,11 @@ export async function verifyAdmin(): Promise<AdminUser> {
     role: data.user.role,
   };
 }
-
+export async function logoutAdmin(): Promise<void> {
+  await adminRequest<{ message: string }>("/api/auth/logout", {
+    method: "POST",
+  });
+}
 export function fetchOverview(): Promise<OverviewData> {
   return adminRequest<OverviewData>("/api/admin/overview");
 }
@@ -155,12 +135,51 @@ export function createEmployee(
     employee_code: string;
     full_name: string;
     email: string;
-    department_id: number;
-    department_name: string;
+    department_id: number | null;
+    department_name: string | null;
   };
 }> {
   return adminRequest("/api/admin/employees", {
     method: "POST",
     body: JSON.stringify(employee),
   });
+}
+
+export function createDepartment(input: {
+  name: string;
+  description?: string | null;
+}) {
+  return adminRequest("/api/admin/departments", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateDepartment(
+  departmentId: number,
+  input: { name?: string; description?: string | null },
+) {
+  return adminRequest(`/api/admin/departments/${departmentId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteDepartment(departmentId: number) {
+  return adminRequest(`/api/admin/departments/${departmentId}`, {
+    method: "DELETE",
+  });
+}
+
+export function assignEmployeeDepartment(
+  employeeId: number,
+  departmentId: number | null,
+) {
+  return adminRequest(
+    `/api/admin/employees/${employeeId}/department`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ department_id: departmentId }),
+    },
+  );
 }

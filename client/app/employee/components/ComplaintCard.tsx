@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Complaint } from "../types";
@@ -23,6 +24,47 @@ type ComplaintCardProps = {
   onPreviewImage: (url: string) => void;
 };
 
+const display = (value?: string | number | null) =>
+  value === undefined || value === null || String(value).trim() === ""
+    ? "Not provided"
+    : String(value);
+
+const formatIst = (value?: string) => {
+  if (!value) return "Not provided";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return (
+    new Intl.DateTimeFormat("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(date) + " IST"
+  );
+};
+
+function Detail({
+  label,
+  value,
+}: {
+  label: string;
+  value?: string | number | null;
+}) {
+  return (
+    <div className="min-w-0 rounded-xl border border-white/10 bg-[#0c1428]/70 p-3">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        {label}
+      </p>
+
+      <p className="mt-1 break-words text-sm font-semibold text-slate-100">
+        {display(value)}
+      </p>
+    </div>
+  );
+}
+
 export default function ComplaintCard({
   complaint,
   selectedStatus,
@@ -38,15 +80,83 @@ export default function ComplaintCard({
 }: ComplaintCardProps) {
   const attachments = parseAttachments(complaint.attachments);
 
+  // Citizen information
+  const citizenName =
+    complaint.citizen_name ||
+    complaint.citizen?.full_name ||
+    complaint.citizen?.name;
+
+  const citizenId = complaint.citizen_id ?? complaint.citizen?.id;
+
+  const citizenPhone =
+    complaint.citizen_phone || complaint.citizen?.phone;
+
+  const citizenEmail =
+    complaint.citizen_email || complaint.citizen?.email;
+
+  // Location information
+  const coordinateObject =
+    typeof complaint.coordinates === "object" &&
+    complaint.coordinates !== null
+      ? complaint.coordinates
+      : undefined;
+
+  const latitude = complaint.latitude ?? coordinateObject?.latitude;
+  const longitude = complaint.longitude ?? coordinateObject?.longitude;
+
+  const parsedLatitude =
+    latitude !== undefined &&
+    latitude !== null &&
+    String(latitude).trim() !== ""
+      ? Number(latitude)
+      : null;
+
+  const parsedLongitude =
+    longitude !== undefined &&
+    longitude !== null &&
+    String(longitude).trim() !== ""
+      ? Number(longitude)
+      : null;
+
+  const hasValidCoordinates =
+    parsedLatitude !== null &&
+    parsedLongitude !== null &&
+    Number.isFinite(parsedLatitude) &&
+    Number.isFinite(parsedLongitude) &&
+    parsedLatitude >= -90 &&
+    parsedLatitude <= 90 &&
+    parsedLongitude >= -180 &&
+    parsedLongitude <= 180;
+
+  const address = complaint.address || complaint.location;
+
+  const coordinates = hasValidCoordinates
+    ? `${parsedLatitude}, ${parsedLongitude}`
+    : typeof complaint.coordinates === "string"
+      ? complaint.coordinates
+      : undefined;
+
+  // Prefer exact GPS coordinates when available.
+  // Otherwise, search Google Maps using the reported address.
+  const mapQuery = hasValidCoordinates
+    ? `${parsedLatitude},${parsedLongitude}`
+    : address?.trim();
+
+  const mapUrl = mapQuery
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        mapQuery
+      )}`
+    : null;
+
   return (
-    <article className="overflow-hidden rounded-3xl border border-[#e1ece0] bg-white shadow-2xs transition-all hover:border-[#cbddca]">
-      {/* Header & Details */}
-      <div className="border-b border-[#edf4ec] p-5 sm:p-7">
+    <article className="overflow-hidden rounded-3xl border border-white/10 bg-[#151f36] shadow-xl shadow-black/10 transition hover:border-[#c5a66b]/40">
+      {/* Complaint heading */}
+      <div className="border-b border-white/10 p-5 sm:p-7">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg bg-[#eef7ec] px-2.5 py-1 text-xs font-bold text-[#35633a]">
-                #{complaint.id}
+              <span className="rounded-lg border border-[#c5a66b]/30 bg-[#c5a66b]/10 px-2.5 py-1 text-xs font-bold text-[#dfc28a]">
+                Complaint #{complaint.id}
               </span>
 
               <span
@@ -58,71 +168,216 @@ export default function ComplaintCard({
               </span>
             </div>
 
-            <h4 className="mt-3 text-lg font-bold text-[#233d26]">
+            <h4 className="mt-3 text-lg font-bold text-white">
               {complaint.title ||
-                complaint.category_name ||
-                complaint.category ||
+                complaint.department_name ||
+                complaint.department ||
                 `Complaint #${complaint.id}`}
             </h4>
 
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#5b735e]">
-              {complaint.description || "No description provided."}
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">
+              {complaint.description || "Not provided"}
             </p>
           </div>
 
-          <span className="shrink-0 text-xs font-semibold text-[#879989]">
-            {formatDate(complaint.created_at)}
+          <span className="shrink-0 text-xs font-semibold text-slate-400">
+            Submitted: {formatIst(complaint.created_at)}
           </span>
         </div>
 
-        {/* Metadata Grid */}
-        <div className="mt-5 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 xl:grid-cols-3">
-          <div className="rounded-2xl border border-[#e6eee3] bg-[#f8faf6] p-3">
-            <span className="font-bold text-[#809683]">Category</span>
-            <p className="mt-0.5 text-sm font-bold text-[#356138]">
-              {complaint.category_name || complaint.category || "Not specified"}
-            </p>
-          </div>
+        {/* Complaint information */}
+        <div className="mt-6">
+          <h5 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#dfc28a]">
+            Complaint information
+          </h5>
 
-          <div className="rounded-2xl border border-[#e6eee3] bg-[#f8faf6] p-3">
-            <span className="font-bold text-[#809683]">Priority</span>
-            <p className="mt-0.5 text-sm font-bold text-[#356138]">
-              {complaint.priority || "Not specified"}
-            </p>
-          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Detail
+              label="Department"
+              value={complaint.department_name || complaint.department}
+            />
 
-          <div className="rounded-2xl border border-[#e6eee3] bg-[#f8faf6] p-3 sm:col-span-2 xl:col-span-1">
-            <span className="font-bold text-[#809683]">Location</span>
-            <p className="mt-0.5 truncate text-sm font-bold text-[#356138]">
-              {complaint.location || complaint.address || "Not specified"}
-            </p>
+            <Detail label="Priority" value={complaint.priority} />
+
+            <Detail
+              label="Current status"
+              value={formatStatus(complaint.status)}
+            />
           </div>
         </div>
 
-        {(complaint.citizen_name || complaint.citizen_email) && (
-          <div className="mt-3 rounded-2xl border border-[#edf4ec] bg-white p-3 text-xs">
-            <span className="text-[#849987]">Citizen Reporter:</span>{" "}
-            <strong className="text-[#2b4c2e]">
-              {complaint.citizen_name || "Citizen"}
-            </strong>
-            {complaint.citizen_email && (
-              <span className="ml-2 text-[#647c67]">
-                ({complaint.citizen_email})
-              </span>
+        {/* Reported location */}
+        <div className="mt-6 rounded-2xl border border-[#c5a66b]/25 bg-[#0c1428]/80 p-4 sm:p-5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#c5a66b]/10 text-[#dfc28a]">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                className="h-5 w-5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"
+                />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>
+            </span>
+
+            <div>
+              <h5 className="text-xs font-bold uppercase tracking-wider text-[#dfc28a]">
+                Reported location
+              </h5>
+
+              <p className="mt-1 text-[11px] text-slate-400">
+                Location provided by the citizen
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-4">
+            {/* Address */}
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Full address
+              </p>
+
+              <p className="mt-1 break-words text-sm font-medium leading-6 text-white">
+                {address || "Address not provided"}
+              </p>
+            </div>
+
+            {/* GPS coordinates */}
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                GPS coordinates
+              </p>
+
+              <p className="mt-1 break-all font-mono text-sm text-slate-200">
+                {coordinates || "GPS coordinates not available"}
+              </p>
+            </div>
+
+            {/* Google Maps link */}
+            {mapUrl ? (
+              <a
+                href={mapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`View complaint ${complaint.id} location on Google Maps`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#c5a66b] px-4 py-2.5 text-xs font-bold text-[#0c1428] transition hover:bg-[#dfc28a] focus:outline-none focus:ring-2 focus:ring-[#dfc28a] focus:ring-offset-2 focus:ring-offset-[#0c1428]"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-4 w-4"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                  />
+                </svg>
+
+                View location on Google Maps
+
+                <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              <p className="text-xs text-amber-300">
+                No address or GPS location was provided for this complaint.
+              </p>
             )}
+          </div>
+        </div>
+
+        {/* Citizen information */}
+        <div className="mt-6">
+          <h5 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#dfc28a]">
+            Citizen information
+          </h5>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Detail label="Citizen name" value={citizenName} />
+            <Detail label="Citizen ID" value={citizenId} />
+            <Detail label="Phone number" value={citizenPhone} />
+            <Detail label="Email address" value={citizenEmail} />
+          </div>
+
+          <p className="mt-2 text-[11px] text-slate-500">
+            Citizen details are shown only when returned by the authorized
+            department API.
+          </p>
+        </div>
+
+        {/* Timeline */}
+        <div className="mt-6">
+          <h5 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#dfc28a]">
+            Timeline
+          </h5>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Detail
+              label="Submitted"
+              value={formatIst(complaint.created_at)}
+            />
+
+            <Detail
+              label="Last updated"
+              value={formatIst(complaint.updated_at)}
+            />
+
+            <Detail
+              label="Assigned"
+              value={formatIst(complaint.assigned_at)}
+            />
+
+            <Detail
+              label="Resolved"
+              value={formatIst(complaint.resolved_at)}
+            />
+
+            <Detail
+              label="Closed"
+              value={formatIst(complaint.closed_at)}
+            />
+
+            <Detail
+              label="Assigned employee"
+              value={complaint.assigned_employee_name}
+            />
+          </div>
+        </div>
+
+        {/* Remarks and resolution notes */}
+        {(complaint.remarks || complaint.resolution_notes) && (
+          <div className="mt-4 rounded-xl border border-[#c5a66b]/20 bg-[#c5a66b]/5 p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#dfc28a]">
+              Remarks / resolution notes
+            </p>
+
+            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">
+              {complaint.resolution_notes || complaint.remarks}
+            </p>
           </div>
         )}
       </div>
 
-      {/* Attachments Section */}
-      <div className="border-b border-[#edf4ec] bg-[#fcfdfb] p-5 sm:p-7">
-        <h5 className="text-xs font-bold uppercase tracking-wider text-[#637d67]">
-          Attached Inspection Evidence ({attachments.length})
+      {/* Attached evidence */}
+      <div className="border-b border-white/10 bg-[#111b31] p-5 sm:p-7">
+        <h5 className="text-xs font-bold uppercase tracking-wider text-[#dfc28a]">
+          Attached evidence ({attachments.length})
         </h5>
 
         {attachments.length === 0 ? (
-          <p className="mt-2 text-xs text-[#879989]">
-            No photos attached to this ticket.
+          <p className="mt-2 text-xs text-slate-400">
+            No attachments provided.
           </p>
         ) : (
           <div className="mt-3 flex flex-wrap gap-3">
@@ -136,20 +391,21 @@ export default function ComplaintCard({
                     <button
                       type="button"
                       onClick={() => onPreviewImage(imageUrl)}
-                      className="group block overflow-hidden rounded-2xl border border-[#dce8db] bg-white p-1 shadow-2xs transition hover:border-[#3f7a44]"
+                      className="group block overflow-hidden rounded-2xl border border-white/10 bg-[#0c1428] p-1 transition hover:border-[#c5a66b]"
                     >
                       <img
                         src={imageUrl}
                         alt={`Complaint ${complaint.id} attachment`}
                         className="h-28 w-36 rounded-xl object-cover transition duration-200 group-hover:scale-105"
                       />
-                      <span className="block px-2 py-1 text-center text-[11px] font-bold text-[#356138]">
+
+                      <span className="block px-2 py-1 text-center text-[11px] font-bold text-[#dfc28a]">
                         Enlarge ↗
                       </span>
                     </button>
                   ) : (
-                    <div className="flex h-32 w-36 flex-col items-center justify-center rounded-2xl border border-dashed border-[#dce7d7] bg-[#f6faf5] p-3 text-center">
-                      <span className="text-xs text-[#718774]">
+                    <div className="flex h-32 w-36 flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-[#0c1428] p-3 text-center">
+                      <span className="text-xs text-slate-400">
                         {imageErrors[key] ? "Unavailable" : "Loading…"}
                       </span>
                     </div>
@@ -161,25 +417,28 @@ export default function ComplaintCard({
         )}
       </div>
 
-      {/* Triage / Update Form */}
-      <div className="bg-[#f9fbf8] p-5 sm:p-7">
-        <h5 className="text-xs font-bold uppercase tracking-wider text-[#356138]">
-          Triage & Status Action
+      {/* Triage and status action */}
+      <div className="bg-[#151f36] p-5 sm:p-7">
+        <h5 className="text-xs font-bold uppercase tracking-wider text-[#dfc28a]">
+          Triage & status action
         </h5>
 
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div>
             <label
               htmlFor={`status-${complaint.id}`}
-              className="mb-1.5 block text-xs font-bold text-[#27442a]"
+              className="mb-1.5 block text-xs font-bold text-slate-200"
             >
-              Set Stage
+              Set stage
             </label>
+
             <select
               id={`status-${complaint.id}`}
               value={selectedStatus}
-              onChange={(e) => onStatusChange(complaint.id, e.target.value)}
-              className="w-full rounded-xl border border-[#dce7dc] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#243e27] outline-none focus:border-[#3f7a44] focus:ring-4 focus:ring-[#3f7a44]/10"
+              onChange={(e) =>
+                onStatusChange(complaint.id, e.target.value)
+              }
+              className="w-full rounded-xl border border-white/10 bg-[#0c1428] px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus:border-[#c5a66b] focus:ring-4 focus:ring-[#c5a66b]/10"
             >
               {statusOptions.map((st) => (
                 <option key={st} value={st}>
@@ -192,24 +451,27 @@ export default function ComplaintCard({
           <div>
             <label
               htmlFor={`note-${complaint.id}`}
-              className="mb-1.5 block text-xs font-bold text-[#27442a]"
+              className="mb-1.5 block text-xs font-bold text-slate-200"
             >
-              Progress Note / Field Observation (Optional)
+              Progress note / field observation (optional)
             </label>
+
             <textarea
               id={`note-${complaint.id}`}
               rows={2}
               maxLength={1000}
               value={note}
-              onChange={(e) => onNoteChange(complaint.id, e.target.value)}
-              placeholder="e.g. Field inspection complete. Team dispatched for pipe repair..."
-              className="w-full rounded-xl border border-[#dce7dc] bg-white px-3.5 py-2 text-sm text-[#243e27] outline-none placeholder:text-[#99aa9a] focus:border-[#3f7a44] focus:ring-4 focus:ring-[#3f7a44]/10"
+              onChange={(e) =>
+                onNoteChange(complaint.id, e.target.value)
+              }
+              placeholder="Add inspection findings or work progress…"
+              className="w-full rounded-xl border border-white/10 bg-[#0c1428] px-3.5 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#c5a66b] focus:ring-4 focus:ring-[#c5a66b]/10"
             />
           </div>
         </div>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p role="status" className="text-xs font-semibold text-[#38643d]">
+          <p role="status" className="text-xs font-semibold text-emerald-300">
             {message}
           </p>
 
@@ -217,9 +479,9 @@ export default function ComplaintCard({
             type="button"
             disabled={isSaving}
             onClick={() => onUpdateStatus(complaint.id)}
-            className="shrink-0 rounded-xl bg-[#3f7a44] px-5 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#326436] disabled:opacity-50"
+            className="shrink-0 rounded-xl bg-[#c5a66b] px-5 py-2.5 text-xs font-bold text-[#0c1428] transition hover:bg-[#dfc28a] disabled:opacity-50"
           >
-            {isSaving ? "Saving…" : "Commit Status Update →"}
+            {isSaving ? "Saving…" : "Commit status update →"}
           </button>
         </div>
       </div>

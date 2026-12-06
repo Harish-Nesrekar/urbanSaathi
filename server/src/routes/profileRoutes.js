@@ -5,7 +5,10 @@ const profileController = require("../controllers/profileController");
 
 const router = express.Router();
 
-router.use(authenticateToken, authorizeRoles("CITIZEN"));
+router.use(
+  authenticateToken("CITIZEN"),
+  authorizeRoles("CITIZEN")
+);
 
 router.get("/", profileController.getMyProfile);
 

@@ -835,13 +835,16 @@ export default function UnifiedLoginPage() {
       const response = await fetch(
         `${getApiBase()}${selectedRole.endpoint}`,
         {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: email.trim(),
-            password,
-          }),
-        }
+  method: "POST",
+  credentials: "include",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    email: email.trim(),
+    password,
+  }),
+}
       );
 
       const data = await response.json().catch(() => ({}));
@@ -852,13 +855,6 @@ export default function UnifiedLoginPage() {
             `${role.charAt(0) + role.slice(1).toLowerCase()} login failed.`
         );
       }
-
-      if (!data.token) {
-        throw new Error(
-          "The server did not return an authentication token."
-        );
-      }
-
       const actualRole = data.user?.role as string | undefined;
 
       if (!actualRole || actualRole !== role) {
@@ -869,23 +865,7 @@ export default function UnifiedLoginPage() {
         );
       }
 
-      if (role === "CITIZEN") {
-        localStorage.setItem("citizenToken", data.token);
-        sessionStorage.removeItem("citizenToken");
-      } else if (role === "EMPLOYEE") {
-        localStorage.setItem("employeeToken", data.token);
-        sessionStorage.removeItem("employeeToken");
 
-        if (data.user) {
-          localStorage.setItem(
-            "employeeUser",
-            JSON.stringify(data.user)
-          );
-        }
-      } else if (role === "ADMIN") {
-        localStorage.setItem("adminToken", data.token);
-        sessionStorage.removeItem("adminToken");
-      }
 
       router.replace(selectedRole.destination);
     } catch (err) {

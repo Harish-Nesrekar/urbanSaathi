@@ -13,6 +13,10 @@ const {
   getCitizens,
   getCitizenComplaints,
   updateCitizenStatus,
+  createDepartment,
+  updateDepartment,
+  deleteDepartment,
+  assignEmployeeDepartment,
 } = require("../controllers/adminController");
 
 const {
@@ -21,7 +25,10 @@ const {
   updateResource,
 } = require("../controllers/resourceController");
 
-router.use(authenticateToken, authorizeRoles("ADMIN"));
+router.use(
+  authenticateToken("ADMIN"),
+  authorizeRoles("ADMIN")
+);
 
 router.get("/overview", getOverview);
 
@@ -38,5 +45,14 @@ router.patch("/citizens/:citizenId/status", updateCitizenStatus);
 router.get("/resources", getResources);
 router.post("/resources", createResource);
 router.patch("/resources/:id", updateResource);
+
+router.post("/departments", createDepartment);
+router.patch("/departments/:departmentId", updateDepartment);
+router.delete("/departments/:departmentId", deleteDepartment);
+
+router.patch(
+  "/employees/:employeeId/department",
+  assignEmployeeDepartment
+);
 
 module.exports = router;

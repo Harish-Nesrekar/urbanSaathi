@@ -177,7 +177,15 @@ exports.createEmployee = async (req, res) => {
   let connection;
 
   try {
-    const { full_name, email, password, department_id } = req.body;
+    const { full_name, email, password } = req.body;
+    const rawDepartmentId = req.body.department_id;
+
+    const departmentId =
+      rawDepartmentId === undefined ||
+      rawDepartmentId === null ||
+      rawDepartmentId === ""
+        ? null
+        : Number(rawDepartmentId);
 
     if (
       typeof full_name !== "string" ||
@@ -187,11 +195,11 @@ exports.createEmployee = async (req, res) => {
       !email.trim() ||
       typeof password !== "string" ||
       !password ||
-      !Number.isInteger(Number(department_id)) ||
-      Number(department_id) <= 0
+      (departmentId !== null &&
+        (!Number.isInteger(departmentId) || departmentId <= 0))
     ) {
       return res.status(400).json({
-        message: "Valid name, email, password, and department are required",
+        message: "Enter valid employee details and a valid optional department",
       });
     }
 
@@ -221,20 +229,26 @@ exports.createEmployee = async (req, res) => {
     connection = await db.getConnection();
     await connection.beginTransaction();
 
-    const [departments] = await connection.query(
-      `SELECT id, name
-       FROM departments
-       WHERE id = ? AND is_active = 1
-       LIMIT 1`,
-      [Number(department_id)]
-    );
+    let departmentName = null;
 
-    if (departments.length === 0) {
-      await connection.rollback();
+    if (departmentId !== null) {
+      const [departments] = await connection.query(
+        `SELECT id, name
+         FROM departments
+         WHERE id = ? AND is_active = 1
+         LIMIT 1`,
+        [departmentId]
+      );
 
-      return res.status(400).json({
-        message: "Selected department does not exist or is inactive",
-      });
+      if (departments.length === 0) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          message: "Selected department does not exist or is inactive",
+        });
+      }
+
+      departmentName = departments[0].name;
     }
 
     const [existingUsers] = await connection.query(
@@ -251,6 +265,7 @@ exports.createEmployee = async (req, res) => {
     }
 
     const passwordHash = await hashPassword(password);
+
     const employeeCode = `EMP-${crypto.randomUUID()
       .replace(/-/g, "")
       .slice(0, 12)
@@ -267,7 +282,7 @@ exports.createEmployee = async (req, res) => {
       `INSERT INTO employees
         (user_id, department_id, employee_code, is_active)
        VALUES (?, ?, ?, 1)`,
-      [userResult.insertId, Number(department_id), employeeCode]
+      [userResult.insertId, departmentId, employeeCode]
     );
 
     await connection.commit();
@@ -279,8 +294,8 @@ exports.createEmployee = async (req, res) => {
         employee_code: employeeCode,
         full_name: normalizedName,
         email: normalizedEmail,
-        department_id: Number(department_id),
-        department_name: departments[0].name,
+        department_id: departmentId,
+        department_name: departmentName,
       },
     });
   } catch (error) {
@@ -388,7 +403,7 @@ exports.getEmployees = async (req, res) => {
        FROM employees e
        INNER JOIN users u
          ON u.id = e.user_id
-       INNER JOIN departments d
+       LEFT JOIN departments d
          ON d.id = e.department_id
        ORDER BY e.created_at DESC, e.id DESC`
     );
@@ -400,8 +415,11 @@ exports.getEmployees = async (req, res) => {
         employeeCode: employee.employee_code,
         fullName: employee.full_name,
         email: employee.email,
-        departmentId: Number(employee.department_id),
-        departmentName: employee.department_name,
+        departmentId:
+          employee.department_id === null
+            ? null
+            : Number(employee.department_id),
+        departmentName: employee.department_name || null,
         isActive: Boolean(employee.is_active),
         accountStatus: employee.account_status,
         activeComplaints: Number(employee.active_complaints || 0),
@@ -418,6 +436,366 @@ exports.getEmployees = async (req, res) => {
   }
 };
 
+// Create a new department.
+exports.createDepartment = async (req, res) => {
+  try {
+    const { name, description = null } = req.body;
+
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      name.trim().length > 100
+    ) {
+      return res.status(400).json({
+        message: "Department name is required and must be under 100 characters",
+      });
+    }
+
+    if (
+      description !== null &&
+      description !== undefined &&
+      (typeof description !== "string" || description.trim().length > 500)
+    ) {
+      return res.status(400).json({
+        message: "Description must be a string under 500 characters",
+      });
+    }
+
+    const normalizedName = name.trim();
+    const normalizedDescription =
+      typeof description === "string" && description.trim()
+        ? description.trim()
+        : null;
+
+    const [result] = await db.query(
+      `INSERT INTO departments (name, description, is_active)
+       VALUES (?, ?, 1)`,
+      [normalizedName, normalizedDescription]
+    );
+
+    return res.status(201).json({
+      message: "Department created successfully",
+      department: {
+        id: Number(result.insertId),
+        name: normalizedName,
+        description: normalizedDescription,
+      },
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        message: "A department with this name already exists",
+      });
+    }
+
+    console.error("Create department error:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to create department",
+    });
+  }
+};
+
+
+// Update a department's name or description.
+exports.updateDepartment = async (req, res) => {
+  try {
+    const departmentId = Number(req.params.departmentId);
+    const { name, description } = req.body;
+
+    if (!Number.isInteger(departmentId) || departmentId <= 0) {
+      return res.status(400).json({
+        message: "Invalid department ID",
+      });
+    }
+
+    if (
+      name !== undefined &&
+      (typeof name !== "string" ||
+        !name.trim() ||
+        name.trim().length > 100)
+    ) {
+      return res.status(400).json({
+        message: "Department name must be between 1 and 100 characters",
+      });
+    }
+
+    if (
+      description !== undefined &&
+      description !== null &&
+      (typeof description !== "string" || description.trim().length > 500)
+    ) {
+      return res.status(400).json({
+        message: "Description must be under 500 characters",
+      });
+    }
+
+    if (name === undefined && description === undefined) {
+      return res.status(400).json({
+        message: "Provide a department name or description to update",
+      });
+    }
+
+    const [existing] = await db.query(
+      `SELECT id FROM departments
+       WHERE id = ? AND is_active = 1
+       LIMIT 1`,
+      [departmentId]
+    );
+
+    if (existing.length === 0) {
+      return res.status(404).json({
+        message: "Department not found",
+      });
+    }
+
+    const updates = [];
+    const values = [];
+
+    if (name !== undefined) {
+      updates.push("name = ?");
+      values.push(name.trim());
+    }
+
+    if (description !== undefined) {
+      updates.push("description = ?");
+      values.push(
+        typeof description === "string" && description.trim()
+          ? description.trim()
+          : null
+      );
+    }
+
+    values.push(departmentId);
+
+    await db.query(
+      `UPDATE departments
+       SET ${updates.join(", ")}
+       WHERE id = ?`,
+      values
+    );
+
+    const [updated] = await db.query(
+      `SELECT id, name, description
+       FROM departments
+       WHERE id = ?
+       LIMIT 1`,
+      [departmentId]
+    );
+
+    return res.status(200).json({
+      message: "Department updated successfully",
+      department: {
+        id: Number(updated[0].id),
+        name: updated[0].name,
+        description: updated[0].description,
+      },
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        message: "A department with this name already exists",
+      });
+    }
+
+    console.error("Update department error:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to update department",
+    });
+  }
+};
+
+
+// Delete a department only when no employees or complaints reference it.
+exports.deleteDepartment = async (req, res) => {
+  let connection;
+
+  try {
+    const departmentId = Number(req.params.departmentId);
+
+    if (!Number.isInteger(departmentId) || departmentId <= 0) {
+      return res.status(400).json({
+        message: "Invalid department ID",
+      });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const [departments] = await connection.query(
+      `SELECT id
+       FROM departments
+       WHERE id = ? AND is_active = 1
+       FOR UPDATE`,
+      [departmentId]
+    );
+
+    if (departments.length === 0) {
+      await connection.rollback();
+
+      return res.status(404).json({
+        message: "Department not found",
+      });
+    }
+
+    const [employeeRows] = await connection.query(
+      `SELECT COUNT(*) AS total
+       FROM employees
+       WHERE department_id = ?`,
+      [departmentId]
+    );
+
+    const [complaintRows] = await connection.query(
+      `SELECT COUNT(*) AS total
+       FROM complaints
+       WHERE department_id = ?`,
+      [departmentId]
+    );
+
+    const employeeCount = Number(employeeRows[0].total || 0);
+    const complaintCount = Number(complaintRows[0].total || 0);
+
+    if (employeeCount > 0 || complaintCount > 0) {
+      await connection.rollback();
+
+      return res.status(409).json({
+        message:
+          "Department cannot be deleted while employees or complaints are assigned to it. Reassign them first.",
+        employeesAssigned: employeeCount,
+        complaintsAssigned: complaintCount,
+      });
+    }
+
+    await connection.query(
+      `DELETE FROM departments WHERE id = ?`,
+      [departmentId]
+    );
+
+    await connection.commit();
+
+    return res.status(200).json({
+      message: "Department deleted successfully",
+    });
+  } catch (error) {
+    if (connection) {
+      await connection.rollback().catch(() => {});
+    }
+
+    console.error("Delete department error:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to delete department",
+    });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+};
+
+
+// Assign, reassign, or unassign an employee.
+exports.assignEmployeeDepartment = async (req, res) => {
+  let connection;
+
+  try {
+    const employeeId = Number(req.params.employeeId);
+    const rawDepartmentId = req.body.department_id;
+
+    const departmentId =
+      rawDepartmentId === null || rawDepartmentId === ""
+        ? null
+        : Number(rawDepartmentId);
+
+    if (
+      !Number.isInteger(employeeId) ||
+      employeeId <= 0 ||
+      (departmentId !== null &&
+        (!Number.isInteger(departmentId) || departmentId <= 0))
+    ) {
+      return res.status(400).json({
+        message: "Invalid employee or department ID",
+      });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const [employees] = await connection.query(
+      `SELECT id
+       FROM employees
+       WHERE id = ?
+       FOR UPDATE`,
+      [employeeId]
+    );
+
+    if (employees.length === 0) {
+      await connection.rollback();
+
+      return res.status(404).json({
+        message: "Employee not found",
+      });
+    }
+
+    let departmentName = null;
+
+    if (departmentId !== null) {
+      const [departments] = await connection.query(
+        `SELECT id, name
+         FROM departments
+         WHERE id = ? AND is_active = 1
+         LIMIT 1`,
+        [departmentId]
+      );
+
+      if (departments.length === 0) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          message: "Selected department does not exist or is inactive",
+        });
+      }
+
+      departmentName = departments[0].name;
+    }
+
+    await connection.query(
+      `UPDATE employees
+       SET department_id = ?
+       WHERE id = ?`,
+      [departmentId, employeeId]
+    );
+
+    await connection.commit();
+
+    return res.status(200).json({
+      message:
+        departmentId === null
+          ? "Employee department assignment removed"
+          : "Employee department assigned successfully",
+      employee: {
+        employeeId,
+        departmentId,
+        departmentName,
+      },
+    });
+  } catch (error) {
+    if (connection) {
+      await connection.rollback().catch(() => {});
+    }
+
+    console.error("Assign employee department error:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to update employee department",
+    });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+};
 
 // GET /api/admin/citizens
 // List citizen accounts with complaint statistics.
@@ -539,22 +917,22 @@ exports.getCitizenComplaints = async (req, res) => {
     }
 
     const [complaints] = await db.query(
-      `SELECT
-         c.id,
-         c.complaint_number,
-         c.title,
-         c.status,
-         c.priority,
-         c.address,
-         c.created_at,
-         cc.name AS category_name
-       FROM complaints c
-       INNER JOIN citizens ci ON ci.id = c.citizen_id
-       LEFT JOIN complaint_categories cc ON cc.id = c.category_id
-       WHERE ci.user_id = ?
-       ORDER BY c.created_at DESC, c.id DESC`,
-      [citizenId]
-    );
+  `SELECT
+     c.id,
+     c.complaint_number,
+     c.title,
+     c.status,
+     c.priority,
+     c.address,
+     c.created_at,
+     d.name AS department_name
+   FROM complaints c
+   INNER JOIN citizens ci ON ci.id = c.citizen_id
+   LEFT JOIN departments d ON d.id = c.department_id
+   WHERE ci.user_id = ?
+   ORDER BY c.created_at DESC, c.id DESC`,
+  [citizenId]
+);
 
     return res.status(200).json({
       citizen: {

@@ -1,5 +1,6 @@
 
 const express = require("express");
+const router = express.Router();
 
 const {
   registerCitizen,
@@ -8,30 +9,46 @@ const {
   loginCitizen,
   loginAdmin,
   loginEmployee,
+  logout,
   sendCitizenPasswordResetOtp,
   verifyCitizenPasswordResetOtp,
   resetCitizenPassword,
 } = require("../controllers/authController");
 
-const router = express.Router();
+const { authenticateToken } = require("../middleware/authMiddleware");
 
-// Citizen registration
+// Citizen authentication
 router.post("/register", registerCitizen);
 router.post("/verify-email", verifyCitizenEmail);
 router.post("/resend-verification", resendVerificationCode);
-
-// Citizen login
 router.post("/login", loginCitizen);
 
-// Citizen password recovery
+// Citizen password reset
 router.post("/forgot-password", sendCitizenPasswordResetOtp);
 router.post("/verify-reset-otp", verifyCitizenPasswordResetOtp);
 router.post("/reset-password", resetCitizenPassword);
 
-// Admin login — unchanged
+// Admin and Employee login
 router.post("/admin-login", loginAdmin);
-
-// Employee login — unchanged
 router.post("/employee-login", loginEmployee);
+
+// Role-specific logout
+router.post(
+  "/citizen/logout",
+  authenticateToken("CITIZEN"),
+  logout
+);
+
+router.post(
+  "/admin/logout",
+  authenticateToken("ADMIN"),
+  logout
+);
+
+router.post(
+  "/employee/logout",
+  authenticateToken("EMPLOYEE"),
+  logout
+);
 
 module.exports = router;

@@ -9,84 +9,79 @@ const upload = require("../middleware/uploadMiddleware");
 const complaintController = require("../controllers/complaintController");
 const attachmentController = require("../controllers/complaintAttachmentController");
 
-router.get(
-  "/categories",
-  authenticateToken,
-  complaintController.getCategories
-);
 
+
+// Citizen complaints
 router.get(
   "/my",
-  authenticateToken,
+  authenticateToken("CITIZEN"),
   authorizeRoles("CITIZEN"),
   complaintController.getMyComplaints
 );
+
+// Employee department complaints
 router.get(
   "/department",
-  authenticateToken,
+  authenticateToken("EMPLOYEE"),
   authorizeRoles("EMPLOYEE"),
   complaintController.getDepartmentComplaints
 );
 
+// Get active departments for Citizen complaint form
 router.get(
-  "/:complaintId",
-  authenticateToken,
-  complaintController.getComplaintDetails
+  "/departments",
+  authenticateToken("CITIZEN"),
+  authorizeRoles("CITIZEN"),
+  complaintController.getCitizenDepartments
 );
+
+// Get complaint attachment — all authenticated roles
 router.get(
   "/:complaintId/attachments/:attachmentId",
-  authenticateToken,
+  authenticateToken(["CITIZEN", "ADMIN", "EMPLOYEE"]),
   authorizeRoles("CITIZEN", "ADMIN", "EMPLOYEE"),
   attachmentController.getAttachment
 );
 
+// Create complaint — Citizen only
 router.post(
   "/",
-  authenticateToken,
+  authenticateToken("CITIZEN"),
   authorizeRoles("CITIZEN"),
   complaintController.createComplaint
 );
 
+// Get all complaints — Admin only
 router.get(
   "/",
-  authenticateToken,
+  authenticateToken("ADMIN"),
   authorizeRoles("ADMIN"),
   complaintController.getAllComplaints
 );
 
+// Upload complaint attachments — Citizen only
 router.post(
   "/:complaintId/attachments",
-  authenticateToken,
+  authenticateToken("CITIZEN"),
   authorizeRoles("CITIZEN"),
   upload.array("images", 3),
   attachmentController.uploadAttachments
 );
 
-
-router.get(
-  "/:complaintId/attachments/:attachmentId",
-  authenticateToken,
-  authorizeRoles("CITIZEN", "ADMIN"),
-  attachmentController.getAttachment
-);
+// Update complaint status — Admin only
 router.patch(
   "/:complaintId/status",
-  authenticateToken,
+  authenticateToken("ADMIN"),
   authorizeRoles("ADMIN"),
   complaintController.updateComplaintStatus
 );
+
+// Update department complaint status — Employee only
 router.patch(
   "/department/:complaintId/status",
-  authenticateToken,
+  authenticateToken("EMPLOYEE"),
   authorizeRoles("EMPLOYEE"),
   complaintController.updateDepartmentComplaintStatus
-);
-
-router.patch(
-  "/:complaintId/status",
-  authenticateToken,
-  authorizeRoles("ADMIN"),
-  complaintController.updateComplaintStatus
 );
 
 module.exports = router;
