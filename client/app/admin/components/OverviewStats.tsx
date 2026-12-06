@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { OverviewData } from "@/lib/admin/types";
@@ -9,135 +10,191 @@ type Props = {
 };
 
 export default function OverviewStats({ overview, loading }: Props) {
-  const stats = [
+  const complaintAvailable =
+    overview?.availability.complaints === true;
+
+  const primaryStats = [
     {
       label: "Total Citizens",
       value: formatCount(overview?.stats.totalCitizens),
       description: "Registered citizen accounts",
       icon: "♙",
-      available: true,
-      iconStyle:
-        "border-[#dce8d8] bg-gradient-to-br from-white to-[#edf5e8] text-[#47784b]",
-      glowStyle: "bg-emerald-200/35",
+      accent: "text-[#334d91]",
+      iconBg: "bg-[#334d91]/[0.08]",
     },
     {
       label: "Total Complaints",
       value: formatCount(overview?.stats.totalComplaints),
-      description: "All recorded complaints",
+      description: "Complaints recorded across the city",
       icon: "▤",
-      available: overview?.availability.complaints === true,
-      iconStyle:
-        "border-[#e3e9df] bg-gradient-to-br from-white to-[#f0f4ec] text-[#58745a]",
-      glowStyle: "bg-lime-200/30",
-    },
-    {
-      label: "Pending Complaints",
-      value: formatCount(overview?.stats.pendingComplaints),
-      description: "Awaiting resolution",
-      icon: "◷",
-      available: overview?.availability.complaints === true,
-      iconStyle:
-        "border-[#eee4c9] bg-gradient-to-br from-white to-[#fbf5e8] text-[#94723a]",
-      glowStyle: "bg-amber-200/30",
-    },
-    {
-      label: "Resolved Complaints",
-      value: formatCount(overview?.stats.resolvedComplaints),
-      description: "Completed complaints",
-      icon: "✓",
-      available: overview?.availability.complaints === true,
-      iconStyle:
-        "border-[#dce8d8] bg-gradient-to-br from-white to-[#edf5e8] text-[#47784b]",
-      glowStyle: "bg-emerald-200/30",
+      accent: "text-[#a18149]",
+      iconBg: "bg-[#c5a66b]/[0.13]",
     },
   ];
 
+  const statusStats = [
+    {
+      label: "Pending",
+      value: formatCount(overview?.stats.pendingComplaints),
+      description: "Awaiting resolution",
+      icon: "◷",
+      color: "text-[#a18149]",
+      dot: "bg-[#c5a66b]",
+    },
+    {
+      label: "Resolved",
+      value: formatCount(overview?.stats.resolvedComplaints),
+      description: "Successfully completed",
+      icon: "✓",
+      color: "text-[#334d91]",
+      dot: "bg-[#526ba5]",
+    },
+  ];
+
+  const showSkeleton = loading && !overview;
+
   return (
-    <section aria-label="City overview statistics" className="min-w-0">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section
+      aria-label="City overview statistics"
+      className="min-w-0 space-y-6"
+    >
+      {/* Section heading */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold tracking-tight text-[#29432e]">
-            City overview
-          </h2>
-          <p className="mt-1 text-sm text-[#7d8c7e]">
-            Key figures from your connected database.
+          <div className="flex items-center gap-2">
+            <span className="h-5 w-[3px] rounded-full bg-[#c5a66b]" />
+            <h2 className="text-lg font-bold tracking-tight text-[#10182d]">
+              City overview
+            </h2>
+          </div>
+
+          <p className="mt-1.5 text-sm text-[#818b9e]">
+            A snapshot of citizens and municipal service activity.
           </p>
         </div>
 
         <span
-          className="inline-flex w-fit items-center gap-2 rounded-full border border-white/90 bg-white/70 px-3 py-1.5 text-xs font-medium text-[#728174]"
           role="status"
           aria-live="polite"
+          className="inline-flex items-center gap-2 rounded-full border border-[#e7eaf0] bg-white px-3 py-1.5 text-[11px] font-medium text-[#78849a]"
         >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              loading ? "animate-pulse bg-amber-400" : "bg-emerald-500"
+              loading
+                ? "animate-pulse bg-[#c5a66b]"
+                : "bg-[#526ba5]"
             }`}
           />
-          {loading ? "Updating data…" : "Dashboard statistics"}
+          {loading ? "Updating" : "Overview"}
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-        {stats.map((stat, index) => (
+      {/* Primary metrics */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {primaryStats.map((stat) => (
           <article
             key={stat.label}
-            className="group relative isolate min-w-0 overflow-hidden rounded-2xl border border-white/90 bg-white/65 p-4 shadow-[0_10px_30px_-25px_rgba(39,72,43,0.2)] backdrop-blur-xl transition-colors duration-200 hover:bg-white/85 sm:p-5"
+            className="group relative min-w-0 overflow-hidden rounded-2xl border border-[#e8ebf1] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(16,24,45,0.22)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_35px_-24px_rgba(16,24,45,0.28)] sm:p-6"
           >
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute -right-8 -top-10 -z-10 h-28 w-28 rounded-full ${stat.glowStyle} opacity-70 blur-2xl`}
+              className="absolute -right-12 -top-14 h-36 w-36 rounded-full bg-[#334d91]/[0.035] blur-2xl transition-opacity group-hover:opacity-100"
             />
 
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent"
-            />
-
-            <div className="flex items-start justify-between gap-3">
+            <div className="relative flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-sm font-medium leading-5 text-[#718174]">
+                <p className="text-sm font-medium text-[#78849a]">
                   {stat.label}
                 </p>
 
-                <p className="mt-4 break-words text-3xl font-bold tracking-tight text-[#263b2a] sm:text-[32px]">
-                  {loading && !overview ? (
-                    <span className="inline-block h-9 w-20 animate-pulse rounded-lg bg-[#e4ece1]" />
+                <p className="mt-4 break-words text-3xl font-bold tracking-[-0.04em] text-[#10182d] sm:text-4xl">
+                  {showSkeleton ? (
+                    <span className="inline-block h-10 w-24 animate-pulse rounded-lg bg-[#edf0f5]" />
                   ) : (
                     stat.value
                   )}
                 </p>
+
+                <p className="mt-2 text-xs text-[#929bad]">
+                  {stat.description}
+                </p>
               </div>
 
               <span
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border text-lg ${stat.iconStyle}`}
                 aria-hidden="true"
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xl ${stat.iconBg} ${stat.accent}`}
               >
                 {stat.icon}
               </span>
             </div>
 
-            <div className="mt-4 flex min-h-10 items-start gap-2 border-t border-[#e8eee5]/90 pt-3">
-              <span
-                className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${
-                  !stat.available && !loading
-                    ? "bg-amber-500"
-                    : "bg-[#79a67a]"
-                }`}
-              />
-
-              <p className="text-xs leading-5 text-[#819082]">
-                {!stat.available && !loading
-                  ? "Complaint data is currently unavailable"
-                  : stat.description}
-              </p>
-            </div>
-
-            <span className="sr-only">
-              Card {index + 1} of {stats.length}
-            </span>
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-6 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r from-[#334d91] to-[#c5a66b] transition-transform duration-300 group-hover:scale-x-100"
+            />
           </article>
         ))}
+      </div>
+
+      {/* Complaint status overview */}
+      <div className="overflow-hidden rounded-2xl border border-[#e8ebf1] bg-white shadow-[0_8px_30px_-26px_rgba(16,24,45,0.2)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf0f4] px-5 py-4 sm:px-6">
+          <div>
+            <h3 className="text-sm font-bold text-[#18243d]">
+              Complaint status
+            </h3>
+            <p className="mt-1 text-xs text-[#929bad]">
+              Current resolution overview
+            </p>
+          </div>
+
+          <span className="rounded-lg bg-[#f4f6fa] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#71809b]">
+            Overall statistics
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 divide-y divide-[#edf0f4] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          {statusStats.map((stat) => (
+            <div
+              key={stat.label}
+              className="flex items-center justify-between gap-4 px-5 py-5 sm:px-6"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f4f6fa] text-lg ${stat.color}`}
+                  aria-hidden="true"
+                >
+                  {stat.icon}
+                </span>
+
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#28344e]">
+                    {stat.label}
+                  </p>
+                  <p className="mt-1 text-xs text-[#929bad]">
+                    {stat.description}
+                  </p>
+                </div>
+              </div>
+
+              <p className="shrink-0 text-2xl font-bold tracking-tight text-[#18243d]">
+                {showSkeleton ? (
+                  <span className="inline-block h-7 w-12 animate-pulse rounded-md bg-[#edf0f5]" />
+                ) : complaintAvailable ? (
+                  stat.value
+                ) : (
+                  "—"
+                )}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {!complaintAvailable && !loading && (
+          <p className="border-t border-[#edf0f4] px-5 py-3 text-xs text-[#9a7944] sm:px-6">
+            Complaint statistics are currently unavailable.
+          </p>
+        )}
       </div>
     </section>
   );

@@ -2,95 +2,119 @@
 const jwt = require("jsonwebtoken");
 const db = require("../config/db");
 
-const authenticateToken = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
+const AUTH_COOKIE_NAMES = {
+  ADMIN: "urbanSaathiAdminToken",
+  EMPLOYEE: "urbanSaathiEmployeeToken",
+  CITIZEN: "urbanSaathiCitizenToken",
+};
 
-  if (!authHeader) {
-    return res.status(401).json({
-      message: "Authentication token is required",
-    });
-  }
-
-  const bearerMatch = authHeader.match(/^Bearer\s+(\S+)$/i);
-
-  if (!bearerMatch) {
-    return res.status(401).json({
-      message: "Invalid authentication format",
-    });
-  }
-
-  if (!process.env.JWT_SECRET) {
-    console.error("JWT_SECRET is not configured.");
-
-    return res.status(500).json({
-      message: "Authentication service is not configured",
-    });
-  }
-
-  let decoded;
-
-  try {
-    decoded = jwt.verify(
-      bearerMatch[1],
-      process.env.JWT_SECRET
-    );
-  } catch (error) {
-    return res.status(401).json({
-      message: "Invalid or expired token",
-    });
-  }
+const authenticateToken = (expectedRoles) => {
+  const roles = (Array.isArray(expectedRoles)
+    ? expectedRoles
+    : [expectedRoles]
+  ).map((role) => String(role || "").toUpperCase());
 
   if (
-    !decoded ||
-    typeof decoded !== "object" ||
-    !Number.isInteger(Number(decoded.id)) ||
-    Number(decoded.id) <= 0
+    roles.length === 0 ||
+    roles.some((role) => !AUTH_COOKIE_NAMES[role])
   ) {
-    return res.status(401).json({
-      message: "Invalid authentication token",
-    });
+    throw new Error(
+      "authenticateToken requires ADMIN, EMPLOYEE, CITIZEN, or an array of these roles"
+    );
   }
 
-  try {
-    const [users] = await db.query(
-      `SELECT id, role, status
-       FROM users
-       WHERE id = ?
-       LIMIT 1`,
-      [Number(decoded.id)]
-    );
+  return async (req, res, next) => {
+    if (!process.env.JWT_SECRET) {
+      console.error("JWT_SECRET is not configured.");
+      return res.status(500).json({
+        message: "Authentication service is not configured",
+      });
+    }
 
-    if (users.length === 0) {
+    // Find a valid token whose cookie and JWT role match.
+    let decoded = null;
+    let authenticatedRole = null;
+
+    for (const role of roles) {
+      const token = req.cookies?.[AUTH_COOKIE_NAMES[role]];
+
+      if (!token) continue;
+
+      try {
+        const payload = jwt.verify(token, process.env.JWT_SECRET);
+
+        if (
+          payload &&
+          typeof payload === "object" &&
+          Number.isInteger(Number(payload.id)) &&
+          Number(payload.id) > 0 &&
+          String(payload.role || "").toUpperCase() === role
+        ) {
+          decoded = payload;
+          authenticatedRole = role;
+          break;
+        }
+      } catch {
+        // Try another allowed role's cookie.
+      }
+    }
+
+    if (!decoded || !authenticatedRole) {
       return res.status(401).json({
-        message: "Account not found",
+        message: "Authentication session is required or invalid",
       });
     }
 
-    const user = users[0];
+    try {
+      const [users] = await db.query(
+        `SELECT id, role, status
+         FROM users
+         WHERE id = ?
+         LIMIT 1`,
+        [Number(decoded.id)]
+      );
 
-    if (user.status !== "ACTIVE") {
-      return res.status(403).json({
-        message: "Your account is not active",
+      if (users.length === 0) {
+        return res.status(401).json({
+          message: "Account not found",
+        });
+      }
+
+      const user = users[0];
+
+      if (user.status !== "ACTIVE") {
+        return res.status(403).json({
+          message: "Your account is not active",
+        });
+      }
+
+      if (
+        String(user.role).toUpperCase() !== authenticatedRole
+      ) {
+        return res.status(403).json({
+          message: "You do not have access to this panel",
+        });
+      }
+
+      req.user = {
+        id: user.id,
+        role: user.role,
+      };
+
+      req.authRole = authenticatedRole;
+
+      return next();
+    } catch (error) {
+      console.error(
+        "Authentication database check failed:",
+        error.message
+      );
+
+      return res.status(500).json({
+        message: "Unable to verify your account",
       });
     }
-
-    // Use the current database role, not the role in the JWT.
-    req.user = {
-      id: user.id,
-      role: user.role,
-    };
-
-    return next();
-  } catch (error) {
-    console.error(
-      "Authentication database check failed:",
-      error.message
-    );
-
-    return res.status(500).json({
-      message: "Unable to verify your account",
-    });
-  }
+  };
 };
 
 module.exports = {

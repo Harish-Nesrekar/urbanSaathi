@@ -24,7 +24,7 @@ type CitizenComplaint = {
   priority: string;
   address: string | null;
   created_at: string;
-  category_name: string | null;
+  department_name: string | null;
 };
 
 const statuses = ["ALL", "ACTIVE", "INACTIVE", "BLOCKED"];
@@ -154,30 +154,22 @@ export default function CitizenManagement() {
   return (
     <section
       id="citizen-management"
-      className="relative mt-5 scroll-mt-24 overflow-hidden rounded-2xl border border-white/80 bg-white/65 p-3 shadow-[0_10px_35px_-28px_rgba(39,72,43,0.22)] backdrop-blur-xl sm:mt-6 sm:rounded-3xl sm:p-5 lg:p-6"
+      className="relative mt-5 scroll-mt-24 overflow-hidden rounded-2xl border border-white/10 bg-[#151f36]/95 p-3 shadow-[0_24px_65px_-35px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:mt-6 sm:rounded-3xl sm:p-5 lg:p-6"
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-emerald-200/25 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[#3c5fa8]/20 blur-3xl" />
       <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#66836a]">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#dfc28a]">
             Account administration
           </p>
-          <h2 className="mt-2 text-xl font-bold tracking-tight text-[#263b2a] sm:text-2xl">
+          <h2 className="mt-2 text-xl font-bold tracking-tight text-white sm:text-2xl">
             Citizen Management
           </h2>
-          <p className="mt-1 text-sm text-[#728174]">
+          <p className="mt-1 text-sm text-slate-400">
             Search citizens, review complaint history, and manage account status.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadCitizens()}
-          disabled={loading}
-          className="rounded-2xl border border-white/90 bg-white/70 px-4 py-2.5 text-sm font-semibold text-[#456348] shadow-sm backdrop-blur-xl transition hover:bg-white hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
       </div>
 
       <div className="relative mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -188,29 +180,29 @@ export default function CitizenManagement() {
         ].map((item) => (
           <div
             key={item.label}
-            className="rounded-2xl border border-white/90 bg-white/65 p-4 shadow-sm transition-colors duration-200 hover:bg-white/90"
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors duration-200 hover:bg-slate-100"
           >
-            <p className="text-sm text-[#728174]">{item.label}</p>
-            <p className="mt-2 text-2xl font-bold text-[#263b2a]">
+            <p className="text-sm text-slate-600">{item.label}</p>
+            <p className="mt-2 text-2xl font-bold text-[#0c1428]">
               {item.value}
             </p>
           </div>
         ))}
       </div>
 
-      <div className="relative mt-4 grid gap-3 rounded-2xl border border-white/80 bg-white/45 p-3 sm:grid-cols-[minmax(0,1fr)_220px] sm:p-4">
+      <div className="relative mt-4 grid gap-3 rounded-2xl border border-white/10 bg-[#111d35] p-3 sm:grid-cols-[minmax(0,1fr)_220px] sm:p-4">
         <input
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by citizen name or email…"
-          className="min-w-0 w-full rounded-xl border border-[#dfe8da] bg-white/90 px-3.5 py-3 text-sm text-[#263b2a] outline-none transition-colors focus:border-[#83ad86] focus:ring-2 focus:ring-[#dcebd7] sm:px-4"
+          className="min-w-0 w-full rounded-xl border border-white/10 bg-[#101a2e] px-3.5 py-3 text-sm text-white outline-none transition-colors focus:border-[#c5a66b] focus:ring-2 focus:ring-[#c5a66b]/20 sm:px-4"
         />
 
         <select
           value={status}
           onChange={(event) => setStatus(event.target.value)}
-          className="min-w-0 w-full rounded-xl border border-[#dfe8da] bg-white/90 px-3 py-3 text-sm text-[#263b2a] outline-none transition-colors focus:border-[#83ad86] focus:ring-2 focus:ring-[#dcebd7] sm:px-4"
+          className="min-w-0 w-full rounded-xl border border-white/10 bg-[#101a2e] px-3 py-3 text-sm text-white outline-none transition-colors focus:border-[#c5a66b] focus:ring-2 focus:ring-[#c5a66b]/20 sm:px-4"
         >
           {statuses.map((item) => (
             <option key={item} value={item}>
@@ -229,26 +221,26 @@ export default function CitizenManagement() {
       )}
 
       {error && (
-        <p role="alert" className="mt-4 rounded-2xl border border-rose-200/80 bg-rose-50/75 p-3 text-sm text-rose-800">
+        <p role="alert" className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-400/10 p-3 text-sm text-rose-800">
           {error}
         </p>
       )}
 
       {loading ? (
-        <p className="mt-6 rounded-2xl border border-white/90 bg-white/55 p-6 text-sm text-[#728174] shadow-sm backdrop-blur-xl">
+        <p className="mt-6 rounded-2xl border border-white/10 bg-[#1d2a45] p-6 text-sm text-slate-400 shadow-sm backdrop-blur-xl">
           Loading citizens…
         </p>
       ) : citizens.length === 0 ? (
-        <div className="mt-6 rounded-[22px] border border-dashed border-[#dce7dc] bg-white/35 p-8 text-center backdrop-blur-xl">
-          <p className="font-semibold text-[#456348]">No citizens found</p>
-          <p className="mt-2 text-sm text-[#879287]">
+        <div className="mt-6 rounded-[22px] border border-dashed border-white/10 bg-[#111d35] p-8 text-center backdrop-blur-xl">
+          <p className="font-semibold text-slate-200">No citizens found</p>
+          <p className="mt-2 text-sm text-slate-500">
             Try another search or account-status filter.
           </p>
         </div>
       ) : (
-        <div className="relative mt-5 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-white/90 bg-white/65 shadow-sm">
+        <div className="relative mt-5 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-white/10 bg-[#1b2943] shadow-sm">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-white/60 text-[10px] uppercase tracking-[0.12em] text-[#819082]">
+            <thead className="bg-[#1d2a45] text-[10px] uppercase tracking-[0.12em] text-slate-400">
               <tr>
                 <th className="px-4 py-3">Citizen</th>
                 <th className="px-4 py-3">Complaints</th>
@@ -260,25 +252,25 @@ export default function CitizenManagement() {
 
             <tbody className="divide-y divide-[#e9efe6]/80">
               {citizens.map((citizen) => (
-                <tr key={citizen.userId} className="align-top transition-colors duration-200 hover:bg-white/65">
+                <tr key={citizen.userId} className="align-top transition-colors duration-200 hover:bg-[#1b2943]">
                   <td className="px-4 py-4">
-                    <p className="font-semibold text-[#263b2a]">
+                    <p className="font-semibold text-white">
                       {citizen.fullName}
                     </p>
-                    <p className="mt-1 text-xs text-[#728174]">{citizen.email}</p>
-                    <p className="mt-1 text-xs text-[#879287]">
+                    <p className="mt-1 text-xs text-slate-400">{citizen.email}</p>
+                    <p className="mt-1 text-xs text-slate-500">
                       {citizen.phone || "No phone provided"}
                     </p>
-                    <p className="mt-1 text-xs text-[#879287]">
+                    <p className="mt-1 text-xs text-slate-500">
 
                     </p>
                   </td>
 
                   <td className="px-4 py-4">
-                    <p className="font-semibold text-[#263b2a]">
+                    <p className="font-semibold text-white">
                       {citizen.totalComplaints} total
                     </p>
-                    <p className="mt-1 text-xs text-[#728174]">
+                    <p className="mt-1 text-xs text-slate-400">
                       {citizen.activeComplaints} active · {citizen.resolvedComplaints} resolved
                     </p>
                   </td>
@@ -287,15 +279,15 @@ export default function CitizenManagement() {
                     <span
                       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                         citizen.status === "ACTIVE"
-                          ? "bg-[#e9f5e6] text-[#416c45]"
-                          : "bg-[#fff1ed] text-[#9c5148]"
+  ? "bg-emerald-500/20 text-emerald-300"
+  : "border border-rose-400/25 bg-rose-500/20 text-rose-300"
                       }`}
                     >
                       {citizen.status}
                     </span>
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-[#728174]">
+                  <td className="whitespace-nowrap px-4 py-4 text-slate-400">
                     {formatDate(citizen.createdAt)}
                   </td>
 
@@ -304,7 +296,7 @@ export default function CitizenManagement() {
                       <button
                         type="button"
                         onClick={() => void viewHistory(citizen)}
-                        className="min-h-9 rounded-xl border border-[#dce7dc] bg-white/85 px-3 py-2 text-xs font-semibold text-[#47784b] transition-colors hover:bg-[#f2f8ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65976b]"
+                        className="min-h-9 rounded-xl border border-white/10 bg-[#1d2a45] px-3 py-2 text-xs font-semibold text-[#dfc28a] transition-colors hover:bg-[#263653] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c5a66b]"
                       >
                         View complaints
                       </button>
@@ -314,7 +306,11 @@ export default function CitizenManagement() {
                           type="button"
                           disabled={updatingId === citizen.userId}
                           onClick={() => void updateStatus(citizen)}
-                          className="min-h-9 rounded-xl border border-[#e0e9dc] bg-white/80 px-3 py-2 text-xs font-semibold text-[#586b5a] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65976b] disabled:cursor-not-allowed disabled:opacity-50"
+                          className={`min-h-9 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c5a66b] disabled:cursor-not-allowed disabled:opacity-50 ${
+                            citizen.status === "ACTIVE"
+                              ? "border-rose-400/30 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                              : "border-emerald-400/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                          }`}
                         >
                           {updatingId === citizen.userId
                             ? "Updating…"
@@ -332,13 +328,13 @@ export default function CitizenManagement() {
         </div>
       )}
 
-      <p className="mt-3 text-xs text-[#879287]">
+      <p className="mt-3 text-xs text-slate-500">
         Showing {citizens.length} matching citizen accounts.
       </p>
 
       {selectedCitizen && (
         <div
-          className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto overscroll-contain bg-[#14251a]/45 p-2 backdrop-blur-sm sm:items-center sm:p-5"
+          className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto overscroll-contain bg-[#080f1e]/80 p-2 backdrop-blur-sm sm:items-center sm:p-5"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               setSelectedCitizen(null);
@@ -349,17 +345,17 @@ export default function CitizenManagement() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="citizen-history-title"
-            className="relative my-2 max-h-[calc(100dvh-1rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/90 bg-[#f9fcf7]/95 p-4 shadow-[0_24px_70px_-30px_rgba(10,30,15,0.35)] sm:my-auto sm:max-h-[85vh] sm:rounded-3xl sm:p-6"
+            className="relative my-2 max-h-[calc(100dvh-1rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#151f36] p-4 shadow-[0_30px_80px_-35px_rgba(0,0,0,0.75)] sm:my-auto sm:max-h-[85vh] sm:rounded-3xl sm:p-6"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#879287]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Citizen complaint history
                 </p>
-                <h3 id="citizen-history-title" className="mt-2 text-xl font-bold text-[#263b2a]">
+                <h3 id="citizen-history-title" className="mt-2 text-xl font-bold text-white">
                   {selectedCitizen.fullName}
                 </h3>
-                <p className="mt-1 text-sm text-[#728174]">
+                <p className="mt-1 text-sm text-slate-400">
                   {selectedCitizen.email}
                 </p>
               </div>
@@ -368,22 +364,22 @@ export default function CitizenManagement() {
                 type="button"
                 onClick={() => setSelectedCitizen(null)}
                 aria-label="Close complaint history"
-                className="rounded-lg border border-[#dce7dc] px-3 py-1 text-xl text-[#456348]"
+                className="rounded-lg border border-white/10 bg-[#1d2a45] px-3 py-1 text-xl text-slate-200"
               >
                 ×
               </button>
             </div>
 
             {historyLoading ? (
-              <p className="mt-6 p-5 text-sm text-[#728174]">
+              <p className="mt-6 p-5 text-sm text-slate-400">
                 Loading complaint history…
               </p>
             ) : historyError ? (
-              <p role="alert" className="mt-6 rounded-2xl border border-rose-200/80 bg-rose-50/75 p-4 text-sm text-rose-800">
+              <p role="alert" className="mt-6 rounded-2xl border border-rose-400/20 bg-rose-400/10 p-4 text-sm text-rose-800">
                 {historyError}
               </p>
             ) : history.length === 0 ? (
-              <p className="mt-6 rounded-xl bg-[#f8fbf6] p-5 text-sm text-[#728174]">
+              <p className="mt-6 rounded-xl bg-[#f8fbf6] p-5 text-sm text-slate-400">
                 This citizen has not submitted any complaints.
               </p>
             ) : (
@@ -391,26 +387,26 @@ export default function CitizenManagement() {
                 {history.map((complaint) => (
                   <article
                     key={complaint.id}
-                    className="rounded-2xl border border-white/90 bg-white/70 p-4 transition-colors hover:bg-white/90"
+                    className="rounded-2xl border border-white/10 bg-[#1d2a45] p-4 transition-colors hover:bg-[#101a2e]"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-semibold text-[#263b2a]">
+                        <p className="font-semibold text-white">
                           {complaint.title}
                         </p>
-                        <p className="mt-1 text-xs text-[#879287]">
-                          {complaint.complaint_number} · {complaint.category_name || "Other"}
+                        <p className="mt-1 text-xs text-slate-500">
+                          {complaint.complaint_number} · {complaint.department_name || "Department unavailable"}
                         </p>
                       </div>
-                      <span className="rounded-full bg-[#edf5e8] px-2.5 py-1 text-xs font-semibold text-[#47784b]">
+                      <span className="rounded-full bg-[#c5a66b]/10 px-2.5 py-1 text-xs font-semibold text-[#dfc28a]">
                         {complaint.status.replaceAll("_", " ")}
                       </span>
                     </div>
 
-                    <p className="mt-3 text-sm text-[#586b5a]">
+                    <p className="mt-3 text-sm text-slate-300">
                       {complaint.address || "Location not provided"}
                     </p>
-                    <p className="mt-2 text-xs text-[#879287]">
+                    <p className="mt-2 text-xs text-slate-500">
                       Priority: {complaint.priority} · Submitted: {formatDate(complaint.created_at)}
                     </p>
                   </article>
@@ -422,7 +418,7 @@ export default function CitizenManagement() {
               <button
                 type="button"
                 onClick={() => setSelectedCitizen(null)}
-                className="rounded-2xl bg-gradient-to-br from-[#58875c] to-[#3f7045] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:from-[#4d7d52] hover:to-[#345e3a] hover:shadow-md"
+                className="rounded-2xl bg-gradient-to-br from-[#3c5fa8] to-[#263f75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:from-[#466db8] hover:to-[#304f8e] hover:shadow-md"
               >
                 Close
               </button>

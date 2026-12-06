@@ -1,59 +1,6 @@
 const db = require("../config/db");
 const crypto = require("crypto");
 
-// Get active complaint categories with their mapped active departments.
-// GET /api/complaints/categories
-exports.getCategories = async (req, res) => {
-  try {
-    const [rows] = await db.query(
-      `SELECT
-         cc.id,
-         cc.name,
-         cc.description,
-         d.id AS department_id,
-         d.name AS department_name
-       FROM complaint_categories cc
-       LEFT JOIN complaint_category_departments ccd
-         ON ccd.category_id = cc.id
-       LEFT JOIN departments d
-         ON d.id = ccd.department_id
-         AND d.is_active = TRUE
-       WHERE cc.is_active = TRUE
-       ORDER BY cc.name ASC, d.name ASC`
-    );
-
-    const categoryMap = new Map();
-
-    for (const row of rows) {
-      if (!categoryMap.has(row.id)) {
-        categoryMap.set(row.id, {
-          id: row.id,
-          name: row.name,
-          description: row.description,
-          departments: [],
-        });
-      }
-
-      if (row.department_id !== null) {
-        categoryMap.get(row.id).departments.push({
-          id: row.department_id,
-          name: row.department_name,
-        });
-      }
-    }
-
-    return res.status(200).json({
-      categories: Array.from(categoryMap.values()),
-    });
-  } catch (error) {
-    console.error("Get complaint categories error:", error.message);
-
-    return res.status(500).json({
-      message: "Unable to load complaint categories",
-    });
-  }
-};
-
 // Get complaints for the authenticated citizen.
 // GET /api/complaints/my
 exports.getMyComplaints = async (req, res) => {
@@ -86,13 +33,10 @@ exports.getMyComplaints = async (req, res) => {
          c.address,
          c.latitude,
          c.longitude,
-         cc.name AS category,
          c.created_at,
          c.updated_at,
          c.resolved_at
        FROM complaints c
-       INNER JOIN complaint_categories cc
-         ON cc.id = c.category_id
        WHERE c.citizen_id = ?
        ORDER BY c.created_at DESC, c.id DESC`,
       [citizens[0].id]
@@ -145,14 +89,11 @@ exports.getComplaintDetails = async (req, res) => {
          c.created_at,
          c.updated_at,
          c.resolved_at,
-         cc.name AS category,
          citizen.user_id AS citizen_user_id,
          citizen_user.full_name AS citizen_name,
          citizen_user.email AS citizen_email,
          admin_user.full_name AS assigned_admin_name
        FROM complaints c
-       INNER JOIN complaint_categories cc
-         ON cc.id = c.category_id
        INNER JOIN citizens citizen
          ON citizen.id = c.citizen_id
        INNER JOIN users citizen_user
@@ -239,7 +180,6 @@ exports.getAllComplaints = async (req, res) => {
          c.created_at,
          c.updated_at,
          c.resolved_at,
-         cc.name AS category,
          u.full_name AS citizen_name,
          u.email AS citizen_email,
          admin_user.full_name AS assigned_admin_name
@@ -248,8 +188,6 @@ exports.getAllComplaints = async (req, res) => {
          ON citizen.id = c.citizen_id
        INNER JOIN users u
          ON u.id = citizen.user_id
-       INNER JOIN complaint_categories cc
-         ON cc.id = c.category_id
        LEFT JOIN admins assigned_admin
          ON assigned_admin.id = c.assigned_admin_id
        LEFT JOIN users admin_user
@@ -284,13 +222,17 @@ exports.createComplaint = async (req, res) => {
     const {
       title,
       description,
-      categoryId,
       departmentId,
       priority = "MEDIUM",
       address = null,
       latitude = null,
       longitude = null,
     } = req.body || {};
+
+    console.log("========== COMPLAINT DEBUG ==========");
+    console.log("Request body:", JSON.stringify(req.body, null, 2));
+    console.log("Department ID:", departmentId);
+    console.log("=====================================");
 
     // Validate title.
     if (
@@ -312,15 +254,6 @@ exports.createComplaint = async (req, res) => {
       return res.status(400).json({
         message:
           "Description is required and must not exceed 10000 characters",
-      });
-    }
-
-    // Validate category ID.
-    const parsedCategoryId = Number(categoryId);
-
-    if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
-      return res.status(400).json({
-        message: "A valid complaint category is required",
       });
     }
 
@@ -405,28 +338,22 @@ exports.createComplaint = async (req, res) => {
       });
     }
 
-    // Verify the selected department belongs to the selected active category.
-    const [categoryDepartmentRows] = await connection.query(
-      `SELECT cc.id
-       FROM complaint_categories cc
-       INNER JOIN complaint_category_departments ccd
-         ON ccd.category_id = cc.id
-       INNER JOIN departments d
-         ON d.id = ccd.department_id
-       WHERE cc.id = ?
-         AND ccd.department_id = ?
-         AND cc.is_active = TRUE
-         AND d.is_active = TRUE
+    // Verify that the selected department exists and is active.
+    const [departmentRows] = await connection.query(
+      `SELECT id
+       FROM departments
+       WHERE id = ?
+         AND is_active = TRUE
        LIMIT 1`,
-      [parsedCategoryId, parsedDepartmentId]
+      [parsedDepartmentId]
     );
 
-    if (categoryDepartmentRows.length === 0) {
+    if (departmentRows.length === 0) {
       await connection.rollback();
       transactionStarted = false;
 
       return res.status(400).json({
-        message: "Selected department is not available for this category",
+        message: "Selected department is not available",
       });
     }
 
@@ -443,7 +370,6 @@ exports.createComplaint = async (req, res) => {
       `INSERT INTO complaints (
          complaint_number,
          citizen_id,
-         category_id,
          department_id,
          title,
          description,
@@ -453,11 +379,10 @@ exports.createComplaint = async (req, res) => {
          latitude,
          longitude
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', ?, ?, ?)`,
       [
         complaintNumber,
         citizens[0].id,
-        parsedCategoryId,
         parsedDepartmentId,
         title.trim(),
         description.trim(),
@@ -490,7 +415,6 @@ exports.createComplaint = async (req, res) => {
         id: result.insertId,
         complaintNumber,
         title: title.trim(),
-        categoryId: parsedCategoryId,
         departmentId: parsedDepartmentId,
         priority: normalizedPriority,
         status: "SUBMITTED",
@@ -645,7 +569,8 @@ exports.getDepartmentComplaints = async (req, res) => {
     const [employeeRows] = await db.query(
       `SELECT
          e.department_id,
-         d.name AS department_name
+         d.name AS department_name,
+         u.full_name AS employee_name
        FROM employees e
        INNER JOIN departments d
          ON d.id = e.department_id
@@ -681,7 +606,6 @@ exports.getDepartmentComplaints = async (req, res) => {
          c.address,
          c.latitude,
          c.longitude,
-         cc.name AS category,
          c.created_at,
          c.updated_at,
          c.resolved_at,
@@ -699,8 +623,6 @@ exports.getDepartmentComplaints = async (req, res) => {
            JSON_ARRAY()
          ) AS attachments
        FROM complaints c
-       INNER JOIN complaint_categories cc
-         ON cc.id = c.category_id
        WHERE c.department_id = ?
        ORDER BY c.created_at DESC, c.id DESC`,
       [employee.department_id]
@@ -710,6 +632,9 @@ exports.getDepartmentComplaints = async (req, res) => {
       department: {
         id: Number(employee.department_id),
         name: employee.department_name,
+      },
+      employee: {
+        full_name: employee.employee_name,
       },
       complaints,
       total: complaints.length,
@@ -884,6 +809,7 @@ exports.updateDepartmentComplaintStatus = async (req, res) => {
   }
 };
 
+// Get active departments and complaint counts for administrators.
 exports.getDepartments = async (req, res) => {
   try {
     const [departments] = await db.query(
@@ -930,6 +856,36 @@ exports.getDepartments = async (req, res) => {
     });
   } catch (error) {
     console.error("Get admin departments error:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to load departments",
+    });
+  }
+};
+
+// Get active departments for the Citizen complaint form.
+// GET /api/complaints/departments
+exports.getCitizenDepartments = async (req, res) => {
+  try {
+    const [departments] = await db.query(
+      `SELECT
+         id,
+         name,
+         description
+       FROM departments
+       WHERE is_active = TRUE
+       ORDER BY name ASC`
+    );
+
+    return res.status(200).json({
+      departments: departments.map((department) => ({
+        id: Number(department.id),
+        name: department.name,
+        description: department.description,
+      })),
+    });
+  } catch (error) {
+    console.error("Get citizen departments error:", error.message);
 
     return res.status(500).json({
       message: "Unable to load departments",

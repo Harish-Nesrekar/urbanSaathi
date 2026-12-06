@@ -1,3 +1,4 @@
+
 const adminRoutes = require("./routes/adminRoutes");
 const express = require("express");
 const authRoutes = require("./routes/authRoutes");
@@ -6,19 +7,42 @@ const complaintRoutes = require("./routes/complaintRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const { getPublicStats } = require("./controllers/adminController");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
+
 require("dotenv").config();
 
 const db = require("./config/db");
 
 const app = express();
 
-app.use(cors());
+const allowedOrigins = [
+  process.env.CLIENT_URL,
+  "http://localhost:3000",
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header, such as server-to-server requests.
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
+
 app.use(express.json());
+app.use(cookieParser());
+
 app.use("/api/auth", authRoutes);
 app.use("/api/test", testRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/profile", profileRoutes);
+
 app.get("/api/stats", getPublicStats);
 
 app.get("/", (req, res) => {
@@ -47,7 +71,7 @@ app.get("/api/test-db", async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 app.listen(PORT, () => {
   console.log(`UrbanSathi server running on port ${PORT}`);

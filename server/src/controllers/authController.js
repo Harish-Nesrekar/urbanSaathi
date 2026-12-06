@@ -1,3 +1,4 @@
+
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
@@ -13,6 +14,25 @@ const {
   sendVerificationEmail,
   sendPasswordResetEmail,
 } = require("../services/emailService");
+
+// Keep each panel's session in its own browser cookie.
+const AUTH_COOKIE_NAMES = {
+  ADMIN: "urbanSaathiAdminToken",
+  EMPLOYEE: "urbanSaathiEmployeeToken",
+  CITIZEN: "urbanSaathiCitizenToken",
+};
+
+// Remove the old shared cookie during migration.
+const LEGACY_AUTH_COOKIE_NAME = "urbanSaathiToken";
+
+const authCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite:
+    process.env.NODE_ENV === "production" ? "none" : "lax",
+  path: "/",
+  maxAge: 24 * 60 * 60 * 1000,
+};
 
 const isStrongPassword = (password) => {
   return (
@@ -477,9 +497,16 @@ const loginCitizen = async (req, res) => {
       [user.id]
     );
 
+    // Store this panel's JWT in its own HttpOnly cookie.
+    res.clearCookie(LEGACY_AUTH_COOKIE_NAME, authCookieOptions);
+    res.cookie(
+      AUTH_COOKIE_NAMES.CITIZEN,
+      token,
+      authCookieOptions
+    );
+
     return res.status(200).json({
       message: "Login successful",
-      token,
       user: {
         id: user.id,
         full_name: user.full_name,
@@ -586,9 +613,16 @@ const loginAdmin = async (req, res) => {
       [user.id]
     );
 
+    // Store this panel's JWT in its own HttpOnly cookie.
+    res.clearCookie(LEGACY_AUTH_COOKIE_NAME, authCookieOptions);
+    res.cookie(
+      AUTH_COOKIE_NAMES.ADMIN,
+      token,
+      authCookieOptions
+    );
+
     return res.status(200).json({
       message: "Admin login successful",
-      token,
       user: {
         id: user.id,
         full_name: user.full_name,
@@ -619,23 +653,23 @@ const loginEmployee = async (req, res) => {
 
     const [employees] = await db.query(
       `SELECT
-         u.id,
-         u.full_name,
-         u.email,
-         u.password_hash,
-         u.status,
-         e.id AS employee_id,
-         e.employee_code,
-         e.is_active AS employee_active,
-         d.id AS department_id,
-         d.name AS department_name,
-         d.is_active AS department_active
-       FROM users u
-       INNER JOIN employees e ON e.user_id = u.id
-       INNER JOIN departments d ON d.id = e.department_id
-       WHERE u.email = ?
-         AND u.role = 'EMPLOYEE'
-       LIMIT 1`,
+        u.id,
+        u.full_name,
+        u.email,
+        u.password_hash,
+        u.status,
+        e.id AS employee_id,
+        e.employee_code,
+        e.is_active AS employee_active,
+        d.id AS department_id,
+        d.name AS department_name,
+        d.is_active AS department_active
+      FROM users u
+      INNER JOIN employees e ON e.user_id = u.id
+      LEFT JOIN departments d ON d.id = e.department_id
+      WHERE u.email = ?
+        AND u.role = 'EMPLOYEE'
+      LIMIT 1`,
       [email]
     );
 
@@ -658,14 +692,18 @@ const loginEmployee = async (req, res) => {
       });
     }
 
+    // Employees can log in without a department assignment.
+    // If a department is assigned, it must be active.
     if (
       user.status !== "ACTIVE" ||
       !user.employee_active ||
-      !user.department_active
+      (
+        user.department_id !== null &&
+        !user.department_active
+      )
     ) {
       return res.status(403).json({
-        message:
-          "Your employee account or department is inactive",
+        message: "Your employee account or assigned department is inactive",
       });
     }
 
@@ -699,9 +737,16 @@ const loginEmployee = async (req, res) => {
       [user.id]
     );
 
+    // Store this panel's JWT in its own HttpOnly cookie.
+    res.clearCookie(LEGACY_AUTH_COOKIE_NAME, authCookieOptions);
+    res.cookie(
+      AUTH_COOKIE_NAMES.EMPLOYEE,
+      token,
+      authCookieOptions
+    );
+
     return res.status(200).json({
       message: "Employee login successful",
-      token,
       user: {
         id: user.id,
         employee_id: user.employee_id,
@@ -709,10 +754,12 @@ const loginEmployee = async (req, res) => {
         full_name: user.full_name,
         email: user.email,
         role: "EMPLOYEE",
-        department: {
-          id: user.department_id,
-          name: user.department_name,
-        },
+        department: user.department_id
+          ? {
+              id: Number(user.department_id),
+              name: user.department_name,
+            }
+          : null,
       },
     });
   } catch (error) {
@@ -1151,6 +1198,28 @@ const resetCitizenPassword = async (req, res) => {
     }
   }
 };
+const logout = (req, res) => {
+  // The route must pass the panel role, e.g. /api/auth/admin/logout.
+  const role = String(req.authRole || req.params?.role || "").toUpperCase();
+  const cookieName = AUTH_COOKIE_NAMES[role];
+
+  if (!cookieName) {
+    return res.status(400).json({
+      message: "A valid panel role is required for logout",
+    });
+  }
+
+  res.clearCookie(cookieName, {
+    httpOnly: authCookieOptions.httpOnly,
+    secure: authCookieOptions.secure,
+    sameSite: authCookieOptions.sameSite,
+    path: authCookieOptions.path,
+  });
+
+  return res.status(200).json({
+    message: "Logged out successfully",
+  });
+};
 
 module.exports = {
   registerCitizen,
@@ -1159,6 +1228,7 @@ module.exports = {
   loginCitizen,
   loginAdmin,
   loginEmployee,
+  logout,
   sendCitizenPasswordResetOtp,
   verifyCitizenPasswordResetOtp,
   resetCitizenPassword,

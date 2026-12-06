@@ -1,405 +1,461 @@
+
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
 
 type Props = {
   collapsed: boolean;
   mobileOpen: boolean;
   onClose: () => void;
   onToggleCollapse: () => void;
+  onSignOut?: () => void;
+  onHelp?: () => void;
+  onContactDeveloper?: () => void;
   roleLabel?: string;
   dashboardHref?: string;
 };
 
 type NavigationItem = {
   label: string;
-  description: string;
+  shortLabel: string;
   href: string;
   icon: string;
 };
 
 export default function AdminSidebar({
   collapsed,
-  mobileOpen,
   onClose,
   onToggleCollapse,
+  onSignOut,
+  onHelp,
+  onContactDeveloper,
   roleLabel = "Administrator",
   dashboardHref = "/admin/dashboard",
 }: Props) {
   const pathname = usePathname();
   const isEmployee = roleLabel === "Employee";
 
-  const [currentHash, setCurrentHash] = useState("");
-  const [activeSection, setActiveSection] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const navigation: {
-    title: string;
-    items: NavigationItem[];
-  }[] = isEmployee
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setConfirmSignOut(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const navigation: NavigationItem[] = isEmployee
     ? [
         {
-          title: "WORKSPACE",
-          items: [
-            {
-              label: "Overview",
-              description: "Your department at a glance",
-              href: dashboardHref,
-              icon: "▦",
-            },
-            {
-              label: "Department Complaints",
-              description: "Review assigned citizen issues",
-              href: `${dashboardHref}#complaints`,
-              icon: "▤",
-            },
-          ],
+          label: "Overview",
+          shortLabel: "Overview",
+          href: dashboardHref,
+          icon: "◫",
+        },
+        {
+          label: "Department Complaints",
+          shortLabel: "Complaints",
+          href: "/admin/complaints",
+          icon: "▤",
         },
       ]
     : [
         {
-          title: "WORKSPACE",
-          items: [
-            {
-              label: "Overview",
-              description: "City operations at a glance",
-              href: dashboardHref,
-              icon: "▦",
-            },
-            {
-              label: "Complaint Management",
-              description: "Review and resolve issues",
-              href: `${dashboardHref}#complaint-management`,
-              icon: "▤",
-            },
-          ],
+          label: "Overview",
+          shortLabel: "Overview",
+          href: dashboardHref,
+          icon: "◫",
         },
         {
-          title: "PEOPLE & SERVICES",
-          items: [
-            {
-              label: "Citizen Management",
-              description: "Citizen accounts and records",
-              href: `${dashboardHref}#citizen-management`,
-              icon: "♙",
-            },
-            {
-              label: "Worker Management",
-              description: "Staff and department assignments",
-              href: `${dashboardHref}#worker-management`,
-              icon: "♧",
-            },
-            {
-              label: "City Resources",
-              description: "Public facilities and infrastructure",
-              href: `${dashboardHref}#city-resources`,
-              icon: "⌂",
-            },
-          ],
+          label: "Complaint Management",
+          shortLabel: "Complaints",
+          href: "/admin/complaints",
+          icon: "▤",
         },
         {
-          title: "INSIGHTS",
-          items: [
-            {
-              label: "Reports & Analytics",
-              description: "Service performance and trends",
-              href: `${dashboardHref}#reports-analytics`,
-              icon: "▥",
-            },
-          ],
+          label: "Citizen Management",
+          shortLabel: "Citizens",
+          href: "/admin/citizens",
+          icon: "♙",
+        },
+        {
+          label: "Worker Management",
+          shortLabel: "Workers",
+          href: "/admin/workers",
+          icon: "♧",
+        },
+        {
+          label: "Department Management",
+          shortLabel: "Departments",
+          href: "/admin/departments",
+          icon: "⌘",
+        },
+        {
+          label: "Reports & Analytics",
+          shortLabel: "Reports",
+          href: "/admin/reports",
+          icon: "▥",
         },
       ];
 
-  const syncHash = useCallback(() => {
-    setCurrentHash(window.location.hash.replace(/^#/, ""));
-  }, []);
-
-  useEffect(() => {
-    syncHash();
-    const initialHash = window.location.hash.replace(/^#/, "");
-
-    // A dashboard opened without a section hash should always start at Overview,
-    // even if the browser tries to restore the previous scroll position on refresh.
-    if (!initialHash && pathname === dashboardHref) {
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-      setActiveSection("");
-      setCurrentHash("");
-    } else {
-      setActiveSection(initialHash);
-    }
-
-    window.addEventListener("hashchange", syncHash);
-    window.addEventListener("popstate", syncHash);
-
-    // Keep the selected sidebar item in sync with whichever dashboard section
-    // is actually visible while the user scrolls (not only after clicking a link).
-    const sectionIds = navigation.flatMap((group) =>
-      group.items.map((item) => item.href.split("#")[1]).filter(Boolean) as string[]
-    );
-    const sections = sectionIds
-      .map((id) => document.getElementById(id))
-      .filter((section): section is HTMLElement => section !== null);
-
-    if (sections.length > 0 && "IntersectionObserver" in window) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          const visible = entries
-            .filter((entry) => entry.isIntersecting)
-            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-          if (visible[0]?.target.id) {
-            setActiveSection(visible[0].target.id);
-          }
-        },
-        { root: null, rootMargin: "-18% 0px -62% 0px", threshold: 0 }
-      );
-      sections.forEach((section) => observer.observe(section));
-
-      const handleScroll = () => {
-        const marker = window.innerHeight * 0.28;
-        let current = "";
-        sections.forEach((section) => {
-          if (section.getBoundingClientRect().top <= marker) current = section.id;
-        });
-        setActiveSection(current);
-      };
-      window.addEventListener("scroll", handleScroll, { passive: true });
-      handleScroll();
-
-      return () => {
-        observer.disconnect();
-        window.removeEventListener("scroll", handleScroll);
-        window.removeEventListener("hashchange", syncHash);
-        window.removeEventListener("popstate", syncHash);
-      };
-    }
-
-    return () => {
-      window.removeEventListener("hashchange", syncHash);
-      window.removeEventListener("popstate", syncHash);
-    };
-  }, [syncHash, pathname, roleLabel, dashboardHref]);
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileOpen, onClose]);
-
   const isActive = (item: NavigationItem) => {
-    const [itemPath, itemHash] = item.href.split("#");
-
-    if (pathname !== itemPath) return false;
-
-    if (!itemHash) {
-      return activeSection === "" && currentHash === "";
+    if (item.href === dashboardHref) {
+      return pathname === dashboardHref;
     }
 
-    return activeSection ? activeSection === itemHash : currentHash === itemHash;
+    return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  };
+
+  const handleSignOut = () => {
+    setConfirmSignOut(false);
+    onSignOut?.();
   };
 
   return (
     <>
-      {mobileOpen && (
-        <button
-          type="button"
-          aria-label="Close navigation menu"
-          onClick={onClose}
-          className="fixed inset-0 z-40 bg-[#183321]/35 backdrop-blur-[3px] transition-opacity duration-200 lg:hidden"
-        />
-      )}
-
+      {/* Desktop sidebar */}
       <aside
-        id="admin-sidebar"
-        aria-label={`${roleLabel} sidebar`}
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain border-r border-white/80 bg-[#f8fbf6]/95 px-3 py-4 shadow-[12px_0_45px_-30px_rgba(31,61,38,0.3)] backdrop-blur-2xl transition-[width,transform] duration-300 ease-in-out motion-reduce:transition-none sm:px-4 sm:py-5 lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        } ${collapsed ? "lg:w-[84px]" : "lg:w-64"} w-[min(288px,88vw)]`}
+        aria-label={`${roleLabel} navigation`}
+        className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#26334e] bg-[#0c1428] text-white transition-[width] duration-300 md:flex ${
+          collapsed ? "w-[82px]" : "w-[252px]"
+        }`}
       >
-        {/* Brand */}
+        {/* Brand / sidebar toggle */}
         <div
-          className={`flex min-h-12 items-center gap-3 px-1 ${
-            collapsed ? "lg:justify-center lg:px-0" : ""
+          className={`flex h-[82px] shrink-0 items-center border-b border-white/[0.07] ${
+            collapsed ? "justify-center px-3" : "px-6"
           }`}
         >
-          <Link
-            href={dashboardHref}
-            onClick={onClose}
-            aria-label="UrbanSathi dashboard"
-            className="group flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65976b] focus-visible:ring-offset-2"
-          >
-            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[15px] border border-white/80 bg-gradient-to-br from-[#72a878] via-[#477c50] to-[#315d3a] text-xl font-bold text-white shadow-[0_5px_16px_-5px_rgba(55,105,62,0.35)]">
-              <span className="absolute inset-x-1 top-0 h-1/2 rounded-t-[13px] bg-white/15" />
-              <span className="relative">U</span>
-            </span>
-
-            <span className={collapsed ? "lg:hidden" : "min-w-0"}>
-              <span className="block text-[15px] font-bold tracking-tight text-[#263b2a]">
-                UrbanSathi
-              </span>
-              <span className="mt-0.5 block text-[10px] text-[#819082]">
-                {isEmployee ? "Employee workspace" : "City administration"}
-              </span>
-            </span>
-          </Link>
-
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Close menu"
-            className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#e2eade] bg-white/70 text-xl text-[#586b5a] transition-colors hover:bg-[#edf6e9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65976b] lg:hidden"
+            onClick={onToggleCollapse}
+            aria-label="Toggle sidebar"
+            aria-expanded={!collapsed}
+            title="Toggle sidebar"
+            className={`group flex min-w-0 items-center rounded-xl transition hover:bg-white/[0.05] ${
+              collapsed ? "justify-center p-2" : "w-full gap-3 p-1"
+            }`}
           >
-            ×
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c5a66b]/40 bg-[#c5a66b]/10 text-xl font-bold text-[#d8bd85] transition group-hover:bg-[#c5a66b]/20">
+              U
+            </span>
+
+            {!collapsed && (
+              <span className="min-w-0 text-left">
+                <span className="block text-[17px] font-bold tracking-tight text-white">
+                  UrbanSaathi
+                </span>
+                <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-[0.2em] text-[#9ba9c3]">
+                  City operations
+                </span>
+              </span>
+            )}
           </button>
         </div>
 
-        {/* Always-visible collapse control directly under the brand */}
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className={`mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/80 bg-white/65 px-3 py-2 text-xs font-semibold text-[#5c755e] shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65976b] ${collapsed ? "lg:px-1" : ""}`}
-        >
-          <span aria-hidden="true" className="text-base leading-none">
-            {collapsed ? "→" : "←"}
-          </span>
-          <span className={collapsed ? "lg:hidden" : ""}>
-            {collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          </span>
-        </button>
-
-        {/* Navigation groups */}
+        {/* Navigation */}
         <nav
-          aria-label={`${roleLabel} navigation`}
-          className="mt-7 flex-1 space-y-6"
+          className={`flex-1 space-y-2 overflow-y-auto py-8 ${
+            collapsed ? "px-3" : "px-4"
+          }`}
         >
-          {navigation.map((group) => (
-            <section key={group.title}>
-              <h2
-                className={`mb-2 px-3 text-[10px] font-bold tracking-[0.16em] text-[#91a091] ${
-                  collapsed ? "lg:hidden" : ""
+          {!collapsed && (
+            <p className="mb-5 px-3 text-[9px] font-bold uppercase tracking-[0.2em] text-[#71809c]">
+              Workspace
+            </p>
+          )}
+
+          {navigation.map((item) => {
+            const active = isActive(item);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onClose}
+                aria-current={active ? "page" : undefined}
+                title={collapsed ? item.label : undefined}
+                className={`group relative flex min-h-[48px] items-center rounded-xl transition-all duration-200 ${
+                  collapsed
+                    ? "justify-center px-2"
+                    : "gap-3 px-3.5"
+                } ${
+                  active
+                    ? "border border-[#c5a66b]/20 bg-[#c5a66b]/10 text-[#e6ce9b]"
+                    : "border border-transparent text-[#a5b0c5] hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
-                {group.title}
-              </h2>
+                {active && (
+                  <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#c5a66b]" />
+                )}
 
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const active = isActive(item);
-
-                  const classes = `group relative flex min-h-[48px] items-center gap-3 rounded-2xl border px-2.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65976b] focus-visible:ring-offset-1 ${
-                    collapsed ? "lg:justify-center lg:px-0" : ""
-                  } ${
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg transition-colors ${
                     active
-                      ? "border-[#dfecd9] bg-gradient-to-r from-[#e6f3e1] to-white/85 text-[#315f39] shadow-[0_3px_12px_-8px_rgba(49,95,57,0.35)]"
-                      : "border-transparent text-[#637565] hover:border-white/90 hover:bg-white/75 hover:text-[#315f39]"
-                  }`;
+                      ? "bg-[#c5a66b]/15 text-[#e6ce9b]"
+                      : "bg-white/[0.05] text-[#91a0ba] group-hover:bg-white/10 group-hover:text-white"
+                  }`}
+                >
+                  {item.icon}
+                </span>
 
-                  return (
-                    <Link
-                      key={item.label}
-                      href={item.href}
-                      onClick={() => {
-                        onClose();
-                        const nextHash = item.href.split("#")[1] ?? "";
-                        setCurrentHash(nextHash);
-                        setActiveSection(nextHash);
-                      }}
-                      title={collapsed ? item.label : undefined}
-                      aria-current={active ? "page" : undefined}
-                      className={classes}
-                    >
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#55945e]"
-                        />
-                      )}
+                {!collapsed && (
+                  <>
+                    <span className="text-[12px] font-semibold tracking-[0.01em]">
+                      {item.label}
+                    </span>
 
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[17px] transition-colors duration-200 ${
-                          active
-                            ? "bg-white text-[#477c50] shadow-sm"
-                            : "bg-white/60 text-[#819782] group-hover:bg-[#edf6e9] group-hover:text-[#477c50]"
-                        }`}
-                      >
-                        {item.icon}
-                      </span>
-
-                      <span
-                        className={`min-w-0 flex-1 ${
-                          collapsed ? "lg:hidden" : ""
-                        }`}
-                      >
-                        <span className="block truncate text-[12px] font-semibold leading-5">
-                          {item.label}
-                        </span>
-                        <span className="mt-0.5 block truncate text-[10px] leading-4 text-[#94a195]">
-                          {item.description}
-                        </span>
-                      </span>
-
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full bg-[#5d9564] ${
-                            collapsed ? "lg:hidden" : ""
-                          }`}
-                        />
-                      )}
-
-                      {collapsed && (
-                        <span className="pointer-events-none absolute left-[calc(100%+10px)] z-[60] hidden whitespace-nowrap rounded-lg border border-white/80 bg-white/95 px-3 py-2 text-xs font-semibold text-[#355d3c] shadow-lg backdrop-blur-xl group-hover:block group-focus-visible:block">
-                          {item.label}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+                    {active && (
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#c5a66b]" />
+                    )}
+                  </>
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
-        {/* Protected session */}
-        <div className="mt-6 border-t border-[#dce7d9]/80 pt-4">
+        {/* Workspace profile and actions */}
+        <div
+          className={`relative shrink-0 border-t border-white/[0.07] ${
+            collapsed ? "p-3" : "p-5"
+          }`}
+          ref={menuRef}
+        >
           <div
-            title="Administrator session protected"
-            className={`rounded-2xl border border-white/90 bg-white/60 p-2.5 ${
-              collapsed ? "lg:flex lg:justify-center lg:px-1.5" : ""
+            className={`flex items-center rounded-xl border border-white/[0.07] bg-white/[0.035] ${
+              collapsed ? "justify-center p-2" : "gap-3 p-3"
             }`}
           >
-            <div
-              className={`flex items-center gap-2.5 ${
-                collapsed ? "lg:justify-center" : ""
-              }`}
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#334d91]/30 text-sm font-bold text-[#a9bdf1]"
+              title={roleLabel}
             >
-              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#eff8eb] to-[#dcefd5] text-sm text-[#47784b]">
-                ✓
-                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#69a975]" />
-              </span>
+              {isEmployee ? "E" : "A"}
+            </span>
 
-              <span className={collapsed ? "lg:hidden" : ""}>
-                <span className="block text-xs font-semibold text-[#3e6043]">
-                  Session protected
+            {!collapsed && (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-white">
+                  {isEmployee ? "Employee workspace" : "Admin workspace"}
                 </span>
-                <span className="mt-1 block text-[10px] text-[#8a998b]">
-                  {roleLabel} access
+                <span className="mt-1 block text-[10px] text-[#8290aa]">
+                  Secure access
                 </span>
               </span>
-            </div>
+            )}
+
+            <button
+              type="button"
+              aria-label="Workspace options"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              title="Workspace options"
+              onClick={() => setMenuOpen((value) => !value)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#a5b0c5] transition hover:bg-white/10 hover:text-white"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <circle cx="5" cy="12" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="19" cy="12" r="1.7" />
+              </svg>
+            </button>
           </div>
 
+          {menuOpen && (
+            <div
+              role="menu"
+              className={`absolute bottom-full z-50 mb-3 w-56 overflow-hidden rounded-2xl border border-[#26334e] bg-[#101b33] p-1.5 shadow-[0_16px_45px_-18px_rgba(0,0,0,0.65)] ${
+                collapsed ? "left-full ml-2" : "right-5"
+              }`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onHelp?.();
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-[#d5deed] transition hover:bg-white/[0.07]"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#334d91]/30 text-[#a9bdf1]">
+                  ?
+                </span>
+                Help
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onContactDeveloper?.();
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-[#d5deed] transition hover:bg-white/[0.07]"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#c5a66b]/10 text-[#d8bd85]">
+                  ✉
+                </span>
+                Contact developer
+              </button>
+
+              <div className="my-1 border-t border-white/[0.08]" />
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setConfirmSignOut(true);
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-rose-400 transition hover:bg-rose-500/10"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10">
+                  ↪
+                </span>
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
       </aside>
+
+      {/* Mobile bottom navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-[#26334e] bg-[#0c1428]/95 px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-12px_35px_-18px_rgba(0,0,0,0.55)] backdrop-blur-xl md:hidden"
+      >
+        <div
+          className={`mx-auto grid max-w-2xl ${
+            navigation.length > 4 ? "grid-cols-6" : "grid-cols-2"
+          }`}
+        >
+          {navigation.map((item) => {
+            const active = isActive(item);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onClose}
+                aria-current={active ? "page" : undefined}
+                aria-label={item.label}
+                className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 transition-colors ${
+                  active
+                    ? "text-[#e6ce9b]"
+                    : "text-[#8795ae] active:text-white"
+                }`}
+              >
+                {active && (
+                  <span className="absolute -top-2 h-[2px] w-7 rounded-full bg-[#c5a66b]" />
+                )}
+
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg text-lg ${
+                    active ? "bg-[#c5a66b]/10" : ""
+                  }`}
+                >
+                  {item.icon}
+                </span>
+
+                <span className="w-full truncate text-center text-[9px] font-semibold">
+                  {item.shortLabel}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Sign-out confirmation */}
+      {confirmSignOut && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10182d]/60 p-4 backdrop-blur-sm"
+          onClick={() => setConfirmSignOut(false)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="sidebar-logout-title"
+            aria-describedby="sidebar-logout-description"
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+              <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6">
+                <path
+                  d="M10 17l5-5-5-5M15 12H3m9-7h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+
+            <h2
+              id="sidebar-logout-title"
+              className="mt-4 text-lg font-bold text-[#10182d]"
+            >
+              Are you sure you want to log out?
+            </h2>
+
+            <p
+              id="sidebar-logout-description"
+              className="mt-2 text-sm leading-6 text-slate-500"
+            >
+              You will be signed out of your UrbanSaathi account.
+            </p>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmSignOut(false)}
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={!onSignOut}
+                className="flex-1 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Yes, Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

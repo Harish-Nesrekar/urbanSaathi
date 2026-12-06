@@ -34,7 +34,7 @@ export type Complaint = {
   status: ComplaintStatus;
   address: string;
   created_at: string;
-  category_name: string;
+  department_name: string;
   citizen_name: string;
   citizen_email: string;
   latitude: number | null;
@@ -73,8 +73,8 @@ export type AdminEmployee = {
   employeeCode: string;
   fullName: string;
   email: string;
-  departmentId: number;
-  departmentName: string;
+  departmentId: number | null;
+  departmentName: string | null;
   isActive: boolean;
   accountStatus: "ACTIVE" | "INACTIVE" | "BLOCKED";
   activeComplaints: number;
@@ -86,5 +86,5 @@ export type CreateEmployeeInput = {
   full_name: string;
   email: string;
   password: string;
-  department_id: number;
+  department_id?: number | null;
 };

@@ -39,38 +39,46 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarPreferenceLoaded, setSidebarPreferenceLoaded] = useState(false);
+
+  // Restore the user's sidebar preference after mounting.
+  useEffect(() => {
+    const savedPreference = window.localStorage.getItem(
+      "citizen-sidebar-collapsed"
+    );
+
+    setSidebarCollapsed(savedPreference === "true");
+    setSidebarPreferenceLoaded(true);
+  }, []);
+
+  // Persist changes so navigation and refreshes keep the same sidebar state.
+  useEffect(() => {
+    if (!sidebarPreferenceLoaded) return;
+
+    window.localStorage.setItem(
+      "citizen-sidebar-collapsed",
+      String(sidebarCollapsed)
+    );
+  }, [sidebarCollapsed, sidebarPreferenceLoaded]);
 
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
 
     async function verifyCitizen() {
-      const token =
-        localStorage.getItem("citizenToken") ||
-        sessionStorage.getItem("citizenToken");
-
-      if (!token) {
-        window.location.replace("/");
-        return;
-      }
-
       try {
-        const response = await fetch(`${API_BASE}/api/test/protected`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
+        const response = await fetch(`${API_BASE}/api/test/citizen`, {
+          credentials: "include",
+          headers: { Accept: "application/json" },
           cache: "no-store",
           signal: controller.signal,
         });
 
         const data = await response.json().catch(() => ({}));
-
         if (cancelled) return;
 
         if (response.status === 401) {
-          localStorage.removeItem("citizenToken");
-          sessionStorage.removeItem("citizenToken");
           window.location.replace("/");
           return;
         }
@@ -85,9 +93,7 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
         }
 
         if (!response.ok) {
-          throw new Error(
-            data?.message || "Could not verify citizen access."
-          );
+          throw new Error(data?.message || "Could not verify citizen access.");
         }
 
         if (data?.user?.role !== "CITIZEN") {
@@ -123,9 +129,9 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
 
   if (checking) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f7faf5] text-[#47784b]">
+      <main className="grid min-h-screen place-items-center bg-[#FFFCF7] text-[#49243F]">
         <div className="text-center">
-          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-[#dcebd9] border-t-[#47784b]" />
+          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-[#EAE0D2] border-t-[#49243F]" />
           <p className="mt-4 text-sm font-semibold">Verifying your account…</p>
         </div>
       </main>
@@ -134,26 +140,24 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
 
   if (error) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f7faf5] p-5">
-        <div className="max-w-md rounded-3xl border border-[#e3eae0] bg-white p-8 text-center shadow-md">
-          <h1 className="text-xl font-black text-[#263b2a]">
+      <main className="grid min-h-screen place-items-center bg-[#FFFCF7] p-5">
+        <div className="max-w-md rounded-3xl border border-[#EAE0D2] bg-white p-8 text-center shadow-md">
+          <h1 className="text-xl font-black text-[#352033]">
             Unable to verify your account
           </h1>
-          <p className="mt-3 text-sm text-[#718071]">{error}</p>
+          <p className="mt-3 text-sm text-[#786B78]">{error}</p>
           <div className="mt-6 flex justify-center gap-3">
             <button
+              type="button"
               onClick={() => window.location.reload()}
-              className="rounded-xl bg-[#47784b] px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-[#38643d]"
+              className="rounded-xl bg-[#49243F] px-5 py-3 text-sm font-bold text-[#F3DCA5] shadow-sm hover:bg-[#291526]"
             >
               Try again
             </button>
             <button
-              onClick={() => {
-                localStorage.removeItem("citizenToken");
-                sessionStorage.removeItem("citizenToken");
-                window.location.replace("/");
-              }}
-              className="rounded-xl border border-[#dcebd9] bg-white px-5 py-3 text-sm font-bold text-[#47784b] hover:bg-[#f5f9f3]"
+              type="button"
+              onClick={() => window.location.replace("/")}
+              className="rounded-xl border border-[#E5D3A9] bg-white px-5 py-3 text-sm font-bold text-[#49243F] hover:bg-[#F7F0E8]"
             >
               Sign in
             </button>
@@ -164,26 +168,37 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7faf5] text-[#263b2a]">
-      {/* Mobile Drawer Backdrop */}
-      {sidebarOpen && (
-        <div
-          onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs lg:hidden"
-        />
-      )}
-
-      {/* Sidebar Drawer */}
+    <div className="min-h-screen bg-[#FFFCF7] text-[#352033]">
+      {/* Mobile drawer backdrop */}
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 transform border-r border-[#e3eae0] bg-white transition-transform duration-300 ease-in-out lg:w-[250px] lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        onClick={() => setSidebarOpen(false)}
+        aria-hidden="true"
+        className={`fixed inset-0 z-40 bg-[#291526]/55 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
+          sidebarOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
         }`}
+      />
+
+      {/* Sidebar */}
+      <div
+        className={`fixed inset-y-0 left-0 z-50 w-[min(288px,88vw)] transform border-r border-[#EAE0D2] bg-[#FFFCF7] shadow-2xl transition-[transform,width] duration-300 ease-in-out lg:translate-x-0 lg:shadow-none ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        } ${sidebarCollapsed ? "lg:w-[82px]" : "lg:w-[252px]"}`}
       >
-        <CitizenSidebar onClose={() => setSidebarOpen(false)} />
+        <CitizenSidebar
+          onClose={() => setSidebarOpen(false)}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
+        />
       </div>
 
-      {/* Main Content Area */}
-      <div className="min-w-0 lg:pl-[250px]">
+      {/* Main content */}
+      <div
+        className={`min-w-0 transition-[padding] duration-300 ${
+          sidebarCollapsed ? "lg:pl-[82px]" : "lg:pl-[252px]"
+        }`}
+      >
         <CitizenHeader
           title={info.title}
           subtitle={info.subtitle}
@@ -193,9 +208,11 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
         <main className="mx-auto max-w-7xl p-4 sm:p-7 lg:p-9">
           <PageTransition>{children}</PageTransition>
 
-          <footer className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-[#e3eae0] py-6 text-xs text-[#879287] sm:flex-row">
-            <span>© {new Date().getFullYear()} UrbanSaathi · Smart City Services</span>
-            <span className="font-semibold text-[#48784d]">
+          <footer className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-[#EAE0D2] py-6 text-xs text-[#927D8D] sm:flex-row">
+            <span>
+              © {new Date().getFullYear()} UrbanSaathi · Smart City Services
+            </span>
+            <span className="font-semibold text-[#A17B43]">
               Live Citizen Municipal Dashboard
             </span>
           </footer>
