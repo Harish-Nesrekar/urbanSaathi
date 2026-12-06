@@ -38,7 +38,6 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarPreferenceLoaded, setSidebarPreferenceLoaded] = useState(false);
 
@@ -169,29 +168,11 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#FFFCF7] text-[#352033]">
-      {/* Mobile drawer backdrop */}
-      <div
-        onClick={() => setSidebarOpen(false)}
-        aria-hidden="true"
-        className={`fixed inset-0 z-40 bg-[#291526]/55 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
-          sidebarOpen
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0"
-        }`}
+      {/* Responsive citizen navigation */}
+      <CitizenSidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
       />
-
-      {/* Sidebar */}
-      <div
-        className={`fixed inset-y-0 left-0 z-50 w-[min(288px,88vw)] transform border-r border-[#EAE0D2] bg-[#FFFCF7] shadow-2xl transition-[transform,width] duration-300 ease-in-out lg:translate-x-0 lg:shadow-none ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        } ${sidebarCollapsed ? "lg:w-[82px]" : "lg:w-[252px]"}`}
-      >
-        <CitizenSidebar
-          onClose={() => setSidebarOpen(false)}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
-        />
-      </div>
 
       {/* Main content */}
       <div
@@ -202,10 +183,9 @@ export default function CitizenLayout({ children }: { children: ReactNode }) {
         <CitizenHeader
           title={info.title}
           subtitle={info.subtitle}
-          onToggleSidebar={() => setSidebarOpen(true)}
         />
 
-        <main className="mx-auto max-w-7xl p-4 sm:p-7 lg:p-9">
+        <main className="mx-auto max-w-7xl p-4 pb-32 sm:p-7 sm:pb-32 lg:p-9 lg:pb-9">
           <PageTransition>{children}</PageTransition>
 
           <footer className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-[#EAE0D2] py-6 text-xs text-[#927D8D] sm:flex-row">

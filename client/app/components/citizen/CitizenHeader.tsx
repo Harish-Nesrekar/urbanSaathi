@@ -105,7 +105,7 @@ export default function CitizenHeader({
 
           <Link
             href="/citizen/report"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#49243F] px-3 text-xs font-semibold text-[#F3DCA5] transition hover:bg-[#291526] sm:px-4"
+            className="hidden h-9 items-center gap-1.5 rounded-lg bg-[#49243F] px-3 text-xs font-semibold text-[#F3DCA5] transition hover:bg-[#291526] sm:inline-flex sm:px-4"
           >
             <svg
               viewBox="0 0 24 24"

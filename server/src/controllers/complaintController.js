@@ -810,58 +810,129 @@ exports.updateDepartmentComplaintStatus = async (req, res) => {
 };
 
 // Get active departments and complaint counts for administrators.
-exports.getDepartments = async (req, res) => {
+
+// List complaints belonging to the authenticated employee's active department.
+// GET /api/complaints/department
+exports.getDepartmentComplaints = async (req, res) => {
   try {
-    const [departments] = await db.query(
+    // 1. Find the logged-in employee and their active department.
+    const [employeeRows] = await db.query(
       `SELECT
-         d.id,
-         d.name,
-         d.description,
-         COUNT(c.id) AS total_complaints,
-         SUM(
-           CASE
-             WHEN c.status IN (
-               'SUBMITTED',
-               'UNDER_REVIEW',
-               'ASSIGNED',
-               'IN_PROGRESS',
-               'REOPENED'
-             )
-             THEN 1 ELSE 0
-           END
-         ) AS active_complaints,
-         SUM(
-           CASE
-             WHEN c.status = 'RESOLVED'
-             THEN 1 ELSE 0
-           END
-         ) AS resolved_complaints
-       FROM departments d
-       LEFT JOIN complaints c
-         ON c.department_id = d.id
-       WHERE d.is_active = 1
-       GROUP BY d.id, d.name, d.description
-       ORDER BY d.name ASC`
+         e.id AS employee_id,
+         e.department_id,
+         d.name AS department_name,
+         u.full_name AS employee_name
+       FROM employees e
+       INNER JOIN departments d
+         ON d.id = e.department_id
+       INNER JOIN users u
+         ON u.id = e.user_id
+       WHERE e.user_id = ?
+         AND e.is_active = 1
+         AND d.is_active = 1
+         AND u.role = 'EMPLOYEE'
+         AND u.status = 'ACTIVE'
+       LIMIT 1`,
+      [req.user.id]
     );
 
+    // 2. Verify employee department assignment.
+    if (employeeRows.length === 0) {
+      return res.status(403).json({
+        message: "No active employee department assignment found.",
+      });
+    }
+
+    const employee = employeeRows[0];
+
+    // 3. Retrieve complaints belonging to this department.
+    // Include citizen, department and attachment information.
+    const [complaints] = await db.query(
+      `SELECT
+         c.id,
+         c.department_id,
+         d.name AS department_name,
+
+         c.complaint_number,
+         c.title,
+         c.description,
+         c.priority,
+         c.status,
+
+         c.address,
+         c.latitude,
+         c.longitude,
+
+         c.created_at,
+         c.updated_at,
+         c.resolved_at,
+
+         -- Citizen information
+         ci.id AS citizen_id,
+         u.full_name AS citizen_name,
+         u.email AS citizen_email,
+         u.phone AS citizen_phone,
+
+         -- Complaint attachments
+         COALESCE(
+           (
+             SELECT JSON_ARRAYAGG(
+               JSON_OBJECT(
+                 'id', ca.id,
+                 'mime_type', ca.mime_type
+               )
+             )
+             FROM complaint_attachments ca
+             WHERE ca.complaint_id = c.id
+           ),
+           JSON_ARRAY()
+         ) AS attachments
+
+       FROM complaints c
+
+       LEFT JOIN departments d
+         ON d.id = c.department_id
+
+       LEFT JOIN citizens ci
+         ON ci.id = c.citizen_id
+
+       LEFT JOIN users u
+         ON u.id = ci.user_id
+
+       WHERE c.department_id = ?
+
+       ORDER BY c.created_at DESC, c.id DESC`,
+      [employee.department_id]
+    );
+
+    // 4. Return employee, department and complaint information.
     return res.status(200).json({
-      departments: departments.map((department) => ({
-        id: Number(department.id),
-        name: department.name,
-        description: department.description,
-        totalComplaints: Number(department.total_complaints || 0),
-        activeComplaints: Number(department.active_complaints || 0),
-        resolvedComplaints: Number(department.resolved_complaints || 0),
-      })),
+      department: {
+        id: Number(employee.department_id),
+        name: employee.department_name,
+      },
+
+      employee: {
+        id: Number(employee.employee_id),
+        full_name: employee.employee_name,
+      },
+
+      complaints,
+      total: complaints.length,
     });
+
   } catch (error) {
-    console.error("Get admin departments error:", error.message);
+    console.error(
+      "Get department complaints error:",
+      error
+    );
 
     return res.status(500).json({
-      message: "Unable to load departments",
+      message: "Unable to retrieve department complaints.",
     });
   }
 };
+
 
 // Get active departments for the Citizen complaint form.
 // GET /api/complaints/departments

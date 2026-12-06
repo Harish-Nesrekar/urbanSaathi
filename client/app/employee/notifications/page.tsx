@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "../components/Sidebar";
+import CustomSelect from "@/components/ui/CustomSelect";
 import { API_BASE } from "../utils";
 import type {
   ActiveTab,
@@ -365,16 +366,20 @@ return (
               </p>
             </div>
 
-            <select
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-            >
-              <option value="ALL">All activity</option>
-              <option value="UNREAD">Unread</option>
-              <option value="PENDING">Needs action</option>
-              <option value="RESOLVED">Resolved</option>
-            </select>
+            <div className="w-full sm:w-64">
+              <CustomSelect
+                value={filter}
+                onChange={setFilter}
+                placeholder="Filter activity"
+                variant="light"
+                options={[
+                  { label: "All activity", value: "ALL" },
+                  { label: "Unread", value: "UNREAD" },
+                  { label: "Needs action", value: "PENDING" },
+                  { label: "Resolved", value: "RESOLVED" },
+                ]}
+              />
+            </div>
           </div>
 
           {error && (

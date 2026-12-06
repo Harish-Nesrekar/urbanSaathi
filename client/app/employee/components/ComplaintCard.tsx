@@ -2,6 +2,7 @@
 "use client";
 
 import { Complaint } from "../types";
+import CustomSelect from "@/components/ui/CustomSelect";
 import {
   parseAttachments,
   statusClass,
@@ -425,27 +426,20 @@ export default function ComplaintCard({
 
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div>
-            <label
-              htmlFor={`status-${complaint.id}`}
-              className="mb-1.5 block text-xs font-bold text-slate-200"
-            >
-              Set stage
-            </label>
-
-            <select
+            <CustomSelect
               id={`status-${complaint.id}`}
+              label="Set stage"
               value={selectedStatus}
-              onChange={(e) =>
-                onStatusChange(complaint.id, e.target.value)
+              onChange={(value) =>
+                onStatusChange(complaint.id, value)
               }
-              className="w-full rounded-xl border border-white/10 bg-[#0c1428] px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus:border-[#c5a66b] focus:ring-4 focus:ring-[#c5a66b]/10"
-            >
-              {statusOptions.map((st) => (
-                <option key={st} value={st}>
-                  {formatStatus(st)}
-                </option>
-              ))}
-            </select>
+              placeholder="Choose complaint stage"
+              variant="dark"
+              options={statusOptions.map((st) => ({
+                label: formatStatus(st),
+                value: st,
+              }))}
+            />
           </div>
 
           <div>

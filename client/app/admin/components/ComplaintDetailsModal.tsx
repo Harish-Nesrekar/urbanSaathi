@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Complaint, ComplaintStatus } from "@/lib/admin/types";
 import { formatDate, formatStatus } from "@/lib/admin/utils";
+import CustomSelect from "@/components/ui/CustomSelect";
 
 type Props = {
   complaint: Complaint | null;
@@ -220,23 +221,20 @@ export default function ComplaintDetailsModal({
             </p>
           </div>
 
-          <label className="mt-4 block text-sm font-semibold text-[#dfc28a]">
-            New status
-            <select
+          <div className="mt-4">
+            <CustomSelect
+              label="New status"
               value={status}
-              onChange={(event) =>
-                setStatus(event.target.value as ComplaintStatus)
-              }
+              onChange={(value) => setStatus(value as ComplaintStatus)}
               disabled={saving}
-              className="mt-2 block min-h-11 w-full rounded-xl border border-[#34435f] bg-[#0c1428] px-3 py-3 font-normal text-slate-100 outline-none transition-colors focus:border-[#c5a66b] focus:ring-2 focus:ring-[#c5a66b]/20 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {statuses.map((item) => (
-                <option key={item} value={item}>
-                  {formatStatus(item)}
-                </option>
-              ))}
-            </select>
-          </label>
+              placeholder="Choose complaint status"
+              variant="dark"
+              options={statuses.map((item) => ({
+                label: formatStatus(item),
+                value: item,
+              }))}
+            />
+          </div>
 
           <label className="mt-4 block text-sm font-semibold text-[#dfc28a]">
             Admin note (optional)

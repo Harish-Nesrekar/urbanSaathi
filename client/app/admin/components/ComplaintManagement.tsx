@@ -2,6 +2,7 @@
 
 import type { Complaint, ComplaintStatus } from "@/lib/admin/types";
 import { formatDate, formatStatus } from "@/lib/admin/utils";
+import CustomSelect from "@/components/ui/CustomSelect";
 
 type Props = {
   complaints: Complaint[];
@@ -173,20 +174,20 @@ export default function ComplaintManagement({
       </div>
 
       <div className="relative mt-5 flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#111d35] p-3 sm:flex-row sm:items-end sm:justify-between sm:p-4">
-        <label className="block text-sm font-semibold text-slate-200">
-          Filter by status
-          <select
+        <div className="w-full sm:w-72">
+          <CustomSelect
+            label="Filter by status"
             value={filter}
-            onChange={(event) => onFilterChange(event.target.value)}
-            className="mt-2 block min-h-11 w-full rounded-xl border border-white/10 bg-[#101a2e] px-3 py-2.5 text-sm font-normal text-slate-100 outline-none transition-colors focus:border-[#c5a66b] focus:ring-2 focus:ring-[#c5a66b]/20 sm:w-64"
-          >
-            {filters.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={onFilterChange}
+            placeholder="Choose complaint status"
+            variant="dark"
+            searchable
+            options={filters.map((item) => ({
+              label: item.label,
+              value: item.value,
+            }))}
+          />
+        </div>
 
         <p className="text-sm text-slate-400" aria-live="polite">
           Showing{" "}

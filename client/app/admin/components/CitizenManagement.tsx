@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminRequest } from "@/lib/admin/api";
+import CustomSelect from "@/components/ui/CustomSelect";
 
 type Citizen = {
   userId: number;
@@ -199,19 +200,19 @@ export default function CitizenManagement() {
           className="min-w-0 w-full rounded-xl border border-white/10 bg-[#101a2e] px-3.5 py-3 text-sm text-white outline-none transition-colors focus:border-[#c5a66b] focus:ring-2 focus:ring-[#c5a66b]/20 sm:px-4"
         />
 
-        <select
+        <CustomSelect
           value={status}
-          onChange={(event) => setStatus(event.target.value)}
-          className="min-w-0 w-full rounded-xl border border-white/10 bg-[#101a2e] px-3 py-3 text-sm text-white outline-none transition-colors focus:border-[#c5a66b] focus:ring-2 focus:ring-[#c5a66b]/20 sm:px-4"
-        >
-          {statuses.map((item) => (
-            <option key={item} value={item}>
-              {item === "ALL"
+          onChange={setStatus}
+          placeholder="Filter by account status"
+          variant="dark"
+          options={statuses.map((item) => ({
+            label:
+              item === "ALL"
                 ? "All account statuses"
-                : item.charAt(0) + item.slice(1).toLowerCase()}
-            </option>
-          ))}
-        </select>
+                : item.charAt(0) + item.slice(1).toLowerCase(),
+            value: item,
+          }))}
+        />
       </div>
 
       {message && (

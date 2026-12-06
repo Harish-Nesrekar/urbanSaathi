@@ -14,6 +14,7 @@ import type {
   AdminEmployee,
   CreateEmployeeInput,
 } from "@/lib/admin/types";
+import CustomSelect from "@/components/ui/CustomSelect";
 
 const emptyForm: CreateEmployeeInput = {
   full_name: "",
@@ -316,33 +317,33 @@ export default function WorkerManagement() {
               </span>
             </label>
 
-            <label className="block text-sm font-semibold text-[#263653]">
-              Department
-              <select
-                required
-                value={form.department_id || ""}
-                onChange={(event) =>
+            <div>
+              <CustomSelect
+                label="Department"
+                value={form.department_id ? String(form.department_id) : ""}
+                onChange={(value) =>
                   setForm({
                     ...form,
-                    department_id: Number(event.target.value),
+                    department_id: Number(value),
                   })
                 }
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-3 text-sm text-[#10182D] outline-none transition focus:border-[#334D91] focus:ring-2 focus:ring-[#334D91]/10"
-              >
-                <option value="">Select a department</option>
-                {departments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Select a department"
+                variant="light"
+                searchable
+                required
+                disabled={saving || departments.length === 0}
+                options={departments.map((department) => ({
+                  label: department.name,
+                  value: String(department.id),
+                }))}
+              />
 
               {departments.length === 0 && (
                 <span className="mt-1 block text-xs font-normal text-amber-700">
                   Create a department before adding an employee.
                 </span>
               )}
-            </label>
+            </div>
           </div>
 
           <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
@@ -379,19 +380,20 @@ export default function WorkerManagement() {
           className="min-w-0 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#10182D] outline-none transition focus:border-[#334D91] focus:ring-2 focus:ring-[#334D91]/10"
         />
 
-        <select
+        <CustomSelect
           value={departmentFilter}
-          onChange={(event) => setDepartmentFilter(event.target.value)}
-          aria-label="Filter employees by department"
-          className="min-w-0 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-[#10182D] outline-none transition focus:border-[#334D91] focus:ring-2 focus:ring-[#334D91]/10"
-        >
-          <option value="ALL">All departments</option>
-          {departments.map((department) => (
-            <option key={department.id} value={department.id}>
-              {department.name}
-            </option>
-          ))}
-        </select>
+          onChange={setDepartmentFilter}
+          placeholder="Filter by department"
+          variant="light"
+          searchable
+          options={[
+            { label: "All departments", value: "ALL" },
+            ...departments.map((department) => ({
+              label: department.name,
+              value: String(department.id),
+            })),
+          ]}
+        />
       </div>
 
       {/* Employee records */}
