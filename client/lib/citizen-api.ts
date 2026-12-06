@@ -60,7 +60,7 @@ export async function citizenFetch<T = any>(
 }
 
 export async function logoutCitizen() {
-  await citizenFetch("/api/auth/logout", {
+  await citizenFetch("/api/auth/citizen/logout", {
     method: "POST",
   });
 
