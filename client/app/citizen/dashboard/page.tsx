@@ -65,9 +65,7 @@ department?: string;
 
 type Filter = "all" | "open" | "resolved" | "rejected";
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
+const API_BASE = "";
 
 const STEPS = [
   "Submitted",

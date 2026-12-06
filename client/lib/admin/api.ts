@@ -9,7 +9,7 @@ import type {
 } from "./types";
 
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001";
+  "";
 
 // Authentication is managed by the backend through an HttpOnly cookie.
 // JavaScript must not read or store the authentication token.

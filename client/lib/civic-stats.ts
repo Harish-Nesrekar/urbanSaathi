@@ -7,13 +7,10 @@ export type CivicStats = {
 };
 
 export async function fetchCivicStats(): Promise<CivicStats> {
-  const apiBase = (
-    process.env.NEXT_PUBLIC_API_BASE_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:5001"
-  ).replace(/\/+$/, "");
-
-  const response = await fetch(`${apiBase}/api/stats`);
+  const response = await fetch("/api/stats", {
+    credentials: "include",
+    cache: "no-store",
+  });
 
   if (!response.ok) {
     throw new Error("Unable to load civic statistics");

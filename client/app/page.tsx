@@ -818,10 +818,7 @@ export default function UnifiedLoginPage() {
       : `${resolvedComplaints.toLocaleString()} of ${totalComplaints.toLocaleString()} complaints resolved`;
 
   const getApiBase = () =>
-    (
-      process.env.NEXT_PUBLIC_API_BASE_URL ||
-      "http://localhost:5001"
-    ).replace(/\/+$/, "");
+    "";
 
   // Existing login flow — preserved.
   const handleSubmit = async (
