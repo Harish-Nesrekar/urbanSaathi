@@ -35,6 +35,14 @@ router.get(
   complaintController.getCitizenDepartments
 );
 
+// Get one complaint's details — Citizen only, with ownership validation.
+router.get(
+  "/:complaintId",
+  authenticateToken("CITIZEN"),
+  authorizeRoles("CITIZEN"),
+  complaintController.getComplaintDetails
+);
+
 // Get complaint attachment — all authenticated roles
 router.get(
   "/:complaintId/attachments/:attachmentId",
