@@ -285,10 +285,11 @@ const verifyCitizenEmail = async (req, res) => {
     // Create the permanent user after successful OTP verification.
     const [result] = await connection.query(
       `INSERT INTO users
-       (full_name, email, phone, password_hash, role, status, email_verified)
-       VALUES (?, ?, ?, ?, 'CITIZEN', 'ACTIVE', TRUE)`,
+       (full_name, email, original_email, phone, password_hash, role, status, email_verified)
+       VALUES (?, ?, ?, ?, ?, 'CITIZEN', 'ACTIVE', TRUE)`,
       [
         registration.full_name,
+        registration.email,
         registration.email,
         registration.phone,
         registration.password_hash,
